@@ -76,3 +76,11 @@ node tools/preview.mjs
 - **下一步**：
   1. 由常駐窗口「**GH 發布員**」執行單線建倉（`peterkuo/compound-lab`）、推送 `main`、啟用 GitHub Pages、線上驗收並投遞 `directory-queue` 同步公開目錄 `webApps`。
   2. 公開試用打磨完成、準備移除 `Beta` 轉正前，執行 5 角色黑盒假人驗貨（Persona QA）。
+
+## GitHub 發布紀錄（GH 發布員）
+- **發布時間**：2026-12-26T11:47:39.745Z
+- **GitHub 儲存庫**：https://github.com/peterkuo/compound-lab（Public，分支 `main`）
+- **Pages 來源**：`main` 根目錄（`/`）
+- **正式網址**：https://peterkuo.github.io/compound-lab/
+- **發布版號**：v001
+- **公關佇列**：已透過 `publish-app.mjs compound-lab --sync --queue` 投遞至 `webApps` 待合批收錄。

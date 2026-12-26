@@ -1,0 +1,306 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="author" content="TaiOne">
+  <meta name="theme-color" content="#f4f2ec">
+  <meta name="description" content="Compound Lab — pure offline compound interest &amp; recurring deposit calculator with inflation-adjusted purchasing power and A/B plan comparison charts.">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="Compound Lab">
+  <meta property="og:description" content="Compare lump-sum and monthly investing plans with inflation adjustment in one fast, private, offline chart.">
+  <title>Compound Lab</title>
+  <!-- web:head -->
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="icon" href="./icons/app-192.png">
+  <link rel="apple-touch-icon" href="./icons/app-180.png">
+  <link rel="stylesheet" href="./style.css">
+  <script defer src="./version.js"></script>
+  <script defer src="./locales.js"></script>
+  <script defer src="./finance.js"></script>
+  <script defer src="./chart.js"></script>
+  <script defer src="./app.js"></script>
+  <script defer src="./site.js"></script>
+  <script defer src="./download.js"></script>
+  <script defer src="./versions.js"></script>
+  <!-- /web:head -->
+</head>
+<body>
+  <div class="app-shell">
+    <header class="topbar">
+      <div class="brand-block">
+        <h1 class="app-title" data-text="appTitle">Compound Lab</h1>
+        <span class="version-meta" dir="ltr"><span id="version"></span> <span class="author-by">by TaiOne</span></span>
+      </div>
+      <div class="topbar-actions">
+        <select id="language" aria-label="Language"></select>
+        <button id="help" type="button" aria-label="Help" aria-haspopup="dialog">?</button>
+      </div>
+    </header>
+
+    <main class="workspace">
+      <section class="results-col" aria-label="Results and chart">
+        <div class="card kpi-card">
+          <div class="kpi-top">
+            <div class="segmented" role="group" aria-label="Display value mode">
+              <button id="modeNominal" type="button" aria-pressed="true" data-text="modeNominal">Nominal</button>
+              <button id="modeReal" type="button" aria-pressed="false" data-text="modeReal">Today's value</button>
+            </div>
+            <button id="shareBtn" type="button" class="btn-ghost" data-text="share">Share</button>
+          </div>
+
+          <div class="kpi-main">
+            <div class="kpi-label" id="kpiLabel" data-text="projectedValueA">Plan A projected value</div>
+            <output id="kpiPrimary" class="kpi-figure" dir="ltr">$0</output>
+            <div class="kpi-alt" id="kpiAlt"></div>
+          </div>
+
+          <div class="kpi-breakdown">
+            <div class="metric">
+              <span data-text="totalPrincipal">Total invested</span>
+              <strong id="kpiPrincipal" dir="ltr">$0</strong>
+            </div>
+            <div class="metric">
+              <span data-text="totalGain">Compound growth</span>
+              <strong id="kpiGain" dir="ltr">$0</strong>
+            </div>
+            <div class="metric metric-diff" id="diffMetric">
+              <span data-text="planDiff">Plan B vs A</span>
+              <strong id="kpiDiff" dir="ltr">+$0</strong>
+            </div>
+          </div>
+
+          <div class="split-bar" aria-hidden="true">
+            <div id="barPrincipal" class="split-principal"></div>
+            <div id="barGain" class="split-gain"></div>
+          </div>
+          <div class="split-legend">
+            <span><i class="dot dot-principal"></i><span id="pctPrincipal">0%</span> <span data-text="principalShort">Principal</span></span>
+            <span><i class="dot dot-a"></i><span id="pctGain">0%</span> <span data-text="gainShort">Growth</span></span>
+          </div>
+        </div>
+
+        <div class="card chart-card">
+          <div class="chart-head">
+            <h2 class="section-title" data-text="chartTitle">Growth trajectory</h2>
+            <span class="chart-hint" data-text="chartHint">Drag chart to inspect years</span>
+          </div>
+          <div class="chart-stage">
+            <div id="chartWrap" class="chart-wrap"></div>
+            <div id="chartTooltip" class="chart-tooltip" hidden></div>
+          </div>
+          <div class="chart-legend" id="chartLegend">
+            <span class="leg-item"><i class="swatch sw-a"></i><span data-text="planA">Plan A</span></span>
+            <span class="leg-item" id="legB"><i class="swatch sw-b"></i><span data-text="planB">Plan B</span></span>
+            <span class="leg-item"><i class="swatch sw-p"></i><span data-text="principalShort">Principal</span></span>
+            <span class="leg-item" id="legNomRef" hidden><i class="swatch sw-nom"></i><span data-text="nominalRef">Nominal ref</span></span>
+          </div>
+        </div>
+
+        <details id="tableDetails" class="card fold-card">
+          <summary class="fold-summary">
+            <span data-text="scheduleTitle">Yearly breakdown</span>
+          </summary>
+          <div class="table-toolbar">
+            <button id="exportCsv" type="button" class="btn-mini" data-text="exportCsv">Export CSV</button>
+          </div>
+          <div class="table-scroll">
+            <table class="schedule-table">
+              <thead>
+                <tr>
+                  <th data-text="colYear">Year</th>
+                  <th data-text="principalShort">Principal</th>
+                  <th data-text="colPlanA">Plan A</th>
+                  <th id="thPlanB" data-text="colPlanB">Plan B</th>
+                  <th id="thDiff" data-text="colDiff">B − A</th>
+                </tr>
+              </thead>
+              <tbody id="scheduleBody"></tbody>
+            </table>
+          </div>
+        </details>
+
+        <details id="savedDetails" class="card fold-card">
+          <summary class="fold-summary">
+            <span data-text="savedTitle">Saved scenarios &amp; backup</span>
+            <span class="badge" id="savedCount">0</span>
+          </summary>
+          <div class="saved-body">
+            <div class="save-row">
+              <input id="snapshotName" type="text" maxlength="40" data-placeholder="snapshotPlaceholder" placeholder="Scenario name (e.g. Retirement 6.5%)">
+              <button id="saveSnapshot" type="button" class="btn-primary-inline" data-text="saveScenario">Save</button>
+            </div>
+            <ul id="snapshotList" class="snapshot-list"></ul>
+            <p id="snapshotEmpty" class="muted-note" data-text="snapshotEmpty">No saved scenarios yet. Save the current A/B setup to compare later.</p>
+            <div class="backup-row">
+              <button id="exportJson" type="button" class="btn-secondary" data-text="exportJson">Export JSON backup</button>
+              <button id="importJsonBtn" type="button" class="btn-secondary" data-text="importJson">Import JSON</button>
+              <input id="importJsonFile" type="file" accept=".json,application/json" hidden>
+            </div>
+          </div>
+        </details>
+      </section>
+
+      <aside class="controls-col" aria-label="Simulation inputs">
+        <div class="card controls-card">
+          <div class="preset-row" role="group" aria-label="Quick scenarios">
+            <button id="presetRetirement" type="button" class="chip" data-text="presetRetirement">Retirement</button>
+            <button id="presetHome" type="button" class="chip" data-text="presetHome">Home deposit</button>
+            <button id="presetInflation" type="button" class="chip" data-text="presetInflation">Inflation gap</button>
+          </div>
+
+          <div class="plan-header">
+            <div class="segmented plan-tabs" role="tablist" aria-label="Edit plan">
+              <button id="tabPlanA" type="button" role="tab" aria-selected="true" class="tab-a" data-text="planA">Plan A</button>
+              <button id="tabPlanB" type="button" role="tab" aria-selected="false" class="tab-b" data-text="planB">Plan B</button>
+            </div>
+            <label class="toggle-wrap">
+              <input id="compareToggle" type="checkbox" checked>
+              <span data-text="compareLabel">Compare B</span>
+            </label>
+          </div>
+
+          <div id="planCopyRow" class="plan-copy-row" hidden>
+            <span class="plan-badge-b" data-text="editingPlanB">Editing Plan B</span>
+            <button id="copyAToB" type="button" class="btn-mini" data-text="copyAToB">Copy from A</button>
+          </div>
+
+          <div class="field-group">
+            <div class="field-head">
+              <label for="principalInput" data-text="principalLabel">Starting amount</label>
+              <div class="num-wrap">
+                <span class="cur-prefix" data-cur-prefix>$</span>
+                <input id="principalInput" type="number" min="0" max="100000000" step="500" inputmode="decimal">
+              </div>
+            </div>
+            <input id="principalRange" type="range" min="0" max="200000" step="500" aria-label="Starting amount slider">
+          </div>
+
+          <div class="field-group">
+            <div class="field-head">
+              <label for="monthlyInput" data-text="monthlyLabel">Monthly contribution</label>
+              <div class="num-wrap">
+                <span class="cur-prefix" data-cur-prefix>$</span>
+                <input id="monthlyInput" type="number" min="0" max="10000000" step="50" inputmode="decimal">
+              </div>
+            </div>
+            <input id="monthlyRange" type="range" min="0" max="5000" step="50" aria-label="Monthly contribution slider">
+          </div>
+
+          <div class="field-group">
+            <div class="field-head">
+              <label for="rateInput" data-text="rateLabel">Annual return (%)</label>
+              <div class="num-wrap">
+                <input id="rateInput" type="number" min="0" max="30" step="0.1" inputmode="decimal">
+                <span class="unit-suffix">%</span>
+              </div>
+            </div>
+            <input id="rateRange" type="range" min="0" max="15" step="0.1" aria-label="Annual return slider">
+          </div>
+
+          <hr class="divider">
+
+          <div class="field-group">
+            <div class="field-head">
+              <label for="yearsInput" data-text="yearsLabel">Investment horizon</label>
+              <div class="num-wrap">
+                <input id="yearsInput" type="number" min="1" max="60" step="1" inputmode="numeric">
+                <span class="unit-suffix" data-text="yearsUnit">yr</span>
+              </div>
+            </div>
+            <input id="yearsRange" type="range" min="1" max="50" step="1" aria-label="Investment horizon slider">
+          </div>
+
+          <div class="field-group">
+            <div class="field-head">
+              <label for="inflationInput" data-text="inflationLabel">Inflation rate (%)</label>
+              <div class="num-wrap">
+                <input id="inflationInput" type="number" min="0" max="15" step="0.1" inputmode="decimal">
+                <span class="unit-suffix">%</span>
+              </div>
+            </div>
+            <input id="inflationRange" type="range" min="0" max="10" step="0.1" aria-label="Inflation rate slider">
+          </div>
+
+          <details id="advancedDetails" class="advanced-fold">
+            <summary data-text="advancedSettings">Assumptions &amp; currency</summary>
+            <div class="advanced-grid">
+              <label class="select-field">
+                <span data-text="currencyLabel">Currency</span>
+                <select id="currencySelect"></select>
+              </label>
+              <label class="select-field">
+                <span data-text="frequencyLabel">Compounding</span>
+                <select id="frequencySelect">
+                  <option value="12" data-text="freqMonthly">Monthly</option>
+                  <option value="4" data-text="freqQuarterly">Quarterly</option>
+                  <option value="1" data-text="freqAnnual">Annually</option>
+                </select>
+              </label>
+              <label class="select-field">
+                <span data-text="timingLabel">Contribution timing</span>
+                <select id="timingSelect">
+                  <option value="end" data-text="timingEnd">End of month</option>
+                  <option value="start" data-text="timingStart">Start of month</option>
+                </select>
+              </label>
+            </div>
+            <p class="formula-note" data-text="formulaNote"></p>
+            <button id="resetBtn" type="button" class="btn-danger-soft" data-text="resetDefaults">Reset defaults</button>
+          </details>
+        </div>
+      </aside>
+    </main>
+  </div>
+
+  <dialog aria-labelledby="guide">
+    <form method="dialog">
+      <h2 id="guide" data-text="help">Help</h2>
+      <button id="close" aria-label="Close">×</button>
+    </form>
+    <p data-text="helpIntro"></p>
+    <h3 data-text="helpCalcTitle">How it calculates</h3>
+    <p data-text="helpCalcBody"></p>
+    <h3 data-text="helpPrivacyTitle">Privacy &amp; backup</h3>
+    <p data-text="helpPrivacyBody"></p>
+    <!-- web:install -->
+    <button id="update" type="button" data-text="checkUpdate" hidden>Check for updates and install</button>
+    <p data-text="browserUpdates"></p>
+    <span id="updateStatus" role="status"></span>
+    <a id="offline" href="./offline.html" download="compound-lab.html">
+      <span data-text="download">Download offline HTML</span> <small dir="ltr">Ctrl+S · ⌘S</small>
+    </a>
+    <p data-text="downloadHelp"></p>
+    <details id="versions">
+      <summary data-text="pastTitle">Version history</summary>
+      <div class="current-version"><span data-text="pastCurrent">Current version</span> <bdi id="activeVersion" dir="ltr"></bdi></div>
+      <p data-text="pastHint"></p>
+      <p id="versionNotice" role="status" hidden></p>
+      <ul id="pastVersions"></ul>
+      <button id="allVersions" type="button" data-text="pastAll" hidden>Show all versions</button>
+    </details>
+    <h3>iPhone / iPad</h3>
+    <p data-text="installApple"></p>
+    <h3>Android</h3>
+    <p data-text="installAndroid"></p>
+    <!-- /web:install -->
+    <footer>
+      <p data-text="author"></p>
+      <div class="footer-links">
+        <a id="moreApps" href="https://peterkuo.github.io/webApps/" target="_blank" rel="noopener noreferrer" data-text="moreApps">Explore other apps by TaiOne ↗</a>
+        <a id="feedback" href="https://peterkuo.github.io/webApps/feedback/?app=compound-lab&amp;lang=en" target="_blank" rel="noopener noreferrer" data-text="feedback">Report issue / suggestion / wish</a>
+        <a href="./LICENSE" dir="ltr">© 2026 TaiOne · MIT License</a>
+      </div>
+    </footer>
+  </dialog>
+
+  <div id="toast" popover="manual" role="status" aria-live="polite">
+    <span id="toastText"></span>
+    <button id="toastUndo" type="button" hidden data-text="undo">Undo</button>
+  </div>
+  <div id="errorBanner" class="error-banner" hidden role="alert">
+    <span data-text="unexpectedError">Something went wrong. Reload or reset defaults.</span>
+    <button id="errorReload" type="button" data-text="resetDefaults">Reset defaults</button>
+  </div>
+</body>
+</html>

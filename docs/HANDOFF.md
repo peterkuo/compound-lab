@@ -84,3 +84,7 @@ node tools/preview.mjs
 - **正式網址**：https://peterkuo.github.io/compound-lab/
 - **發布版號**：v001
 - **公關佇列**：已透過 `publish-app.mjs compound-lab --sync --queue` 投遞至 `webApps` 待合批收錄。
+
+## Wave 3 CSS 回補（v002，2026-12-27）
+- 補齊全域 `[hidden] { display: none !important; }`（R105）及 `#toast:not(:popover-open):not(.show) { display: none; visibility: hidden; }`（R154），升版 `v001 -> v002` 並重建 `offline.html`。
+- 驗證：`node --test tools/verify.mjs`、`stability-lint` 0 error、`stability-smoke` 8/8 PASS。

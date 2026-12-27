@@ -42,6 +42,7 @@
 }
 
 * { box-sizing: border-box; }
+[hidden] { display: none !important; }
 html { -webkit-text-size-adjust: 100%; }
 body {
   margin: 0;
@@ -820,7 +821,7 @@ pre { white-space: pre-wrap; overflow-wrap: anywhere; font-size: 0.8rem; }
   font-weight: 700;
 }
 #toastUndo[hidden] { display: none; }
-#toast:not(:popover-open):not(.show) { visibility: hidden; }
+#toast:not(:popover-open):not(.show) { display: none; visibility: hidden; }
 
 .error-banner {
   position: fixed;
@@ -1149,7 +1150,7 @@ SOFTWARE.</pre></details>
     <button id="errorReload" type="button" data-text="resetDefaults">Reset defaults</button>
   </div>
 <script>
-const RELEASE = 'v001';
+const RELEASE = 'v002';
 </script>
 <script>
 'use strict';

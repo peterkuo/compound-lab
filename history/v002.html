@@ -1,0 +1,4566 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; media-src data: blob:; base-uri 'none'; form-action 'none'">
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="author" content="TaiOne">
+  <meta name="theme-color" content="#f4f2ec">
+  <meta name="description" content="Compound Lab — pure offline compound interest &amp; recurring deposit calculator with inflation-adjusted purchasing power and A/B plan comparison charts.">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="Compound Lab">
+  <meta property="og:description" content="Compare lump-sum and monthly investing plans with inflation adjustment in one fast, private, offline chart.">
+  <title>Compound Lab</title>
+  <meta name="robots" content="noindex">
+  <style>
+:root {
+  --bg: #f4f2ec;
+  --surface: #fffef9;
+  --surface-alt: #eceae1;
+  --ink: #1f2a24;
+  --ink-soft: #536058;
+  --accent: #2d5a46;
+  --accent-soft: #2d5a4618;
+  --plan-b: #b35d2e;
+  --plan-b-soft: #b35d2e1a;
+  --principal: #7e847c;
+  --line: #dfded4;
+  --danger: #8f3b2e;
+  --danger-bg: #f6e7e4;
+  --radius: 14px;
+  --radius-sm: 10px;
+  --tap-min: 44px;
+  --top-gap: 40px;
+  font: 100%/1.45 system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  background: var(--bg);
+  color: var(--ink);
+}
+@supports (height: 1svh) {
+  :root { --top-gap: clamp(16px, 3svh, 36px); }
+}
+@media (max-height: 500px) {
+  :root { --top-gap: 14px; }
+}
+
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html { -webkit-text-size-adjust: 100%; }
+body {
+  margin: 0;
+  padding: calc(env(safe-area-inset-top, 0px) + var(--top-gap))
+           max(12px, env(safe-area-inset-right))
+           max(20px, env(safe-area-inset-bottom))
+           max(12px, env(safe-area-inset-left));
+  min-height: 100vh;
+  min-height: 100dvh;
+  background: var(--bg);
+  color: var(--ink);
+  overflow-x: clip;
+}
+
+.app-shell {
+  width: min(100%, 74rem);
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+/* Header */
+.topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: nowrap;
+}
+.brand-block {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+.app-title {
+  margin: 0;
+  font-size: clamp(1.08rem, 2.5vw, 1.35rem);
+  font-weight: 700;
+  letter-spacing: -0.015em;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+.version-meta {
+  font-size: 0.78rem;
+  line-height: 1.2;
+  color: var(--ink-soft);
+  user-select: text;
+  white-space: nowrap;
+  display: inline-flex;
+  gap: 4px;
+  width: fit-content;
+}
+.author-by {
+  opacity: 0.82;
+}
+.topbar-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+/* Controls baseline */
+button, select, input, #offline {
+  font: inherit;
+  color: inherit;
+}
+button, select, #offline {
+  min-width: var(--tap-min);
+  min-height: var(--tap-min);
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+  background: var(--surface-alt);
+  padding: 8px 12px;
+  cursor: pointer;
+  touch-action: manipulation;
+  transition: background-color 0.14s ease, border-color 0.14s ease, transform 0.08s ease;
+}
+button:active { transform: translateY(1px); }
+button:disabled { opacity: 0.55; cursor: not-allowed; }
+:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+
+#language {
+  min-width: max(7.4rem, 112px);
+  max-width: 11rem;
+  white-space: nowrap;
+  font-size: 0.92rem;
+  padding-inline: 10px 8px;
+  background: var(--surface);
+  border-color: var(--line);
+}
+#help {
+  width: var(--tap-min);
+  height: var(--tap-min);
+  padding: 0;
+  font-weight: 700;
+  background: var(--surface);
+  border-color: var(--line);
+}
+
+/* Workspace layout: Mobile-first single column (results first, controls below); Desktop 2-column */
+.workspace {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 14px;
+  align-items: start;
+}
+.results-col, .controls-col {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-width: 0;
+}
+@media (min-width: 920px) {
+  .workspace {
+    grid-template-columns: minmax(330px, 380px) minmax(0, 1fr);
+    gap: 18px;
+  }
+  .controls-col {
+    order: -1;
+    position: sticky;
+    top: 16px;
+  }
+}
+
+.card {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: 16px;
+  min-width: 0;
+}
+
+/* KPI card */
+.kpi-card {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.kpi-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.segmented {
+  display: inline-grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
+  background: var(--surface-alt);
+  padding: 3px;
+  border-radius: 11px;
+  gap: 2px;
+}
+.segmented button {
+  min-height: 40px;
+  padding: 6px 12px;
+  background: transparent;
+  border: 0;
+  border-radius: 8px;
+  font-size: 0.88rem;
+  font-weight: 600;
+  color: var(--ink-soft);
+  white-space: nowrap;
+}
+.segmented button[aria-pressed="true"],
+.segmented button[aria-selected="true"] {
+  background: var(--surface);
+  color: var(--ink);
+  box-shadow: 0 1px 2px #00000014;
+}
+.segmented .tab-a[aria-selected="true"] { color: var(--accent); }
+.segmented .tab-b[aria-selected="true"] { color: var(--plan-b); }
+
+.btn-ghost {
+  background: var(--accent);
+  color: #fffef9;
+  font-weight: 600;
+  font-size: 0.9rem;
+  min-height: var(--tap-min);
+  padding: 8px 14px;
+  white-space: nowrap;
+}
+.btn-ghost:hover { filter: brightness(1.06); }
+
+.kpi-main {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.kpi-label {
+  font-size: 0.84rem;
+  color: var(--ink-soft);
+  font-weight: 600;
+}
+.kpi-figure {
+  font-size: clamp(1.9rem, 5.2vw, 2.75rem);
+  font-weight: 700;
+  line-height: 1.1;
+  letter-spacing: -0.02em;
+  color: var(--accent);
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+.kpi-alt {
+  font-size: 0.84rem;
+  color: var(--ink-soft);
+  font-variant-numeric: tabular-nums;
+  min-height: 1.25em;
+}
+
+.kpi-breakdown {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(112px, 1fr));
+  gap: 10px;
+  padding-top: 8px;
+  border-top: 1px solid var(--line);
+}
+.metric {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.metric span {
+  font-size: 0.78rem;
+  color: var(--ink-soft);
+}
+.metric strong {
+  font-size: 1.02rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+.metric-diff strong { color: var(--plan-b); }
+.metric-diff[hidden] { display: none; }
+
+.split-bar {
+  display: flex;
+  height: 10px;
+  border-radius: 999px;
+  overflow: hidden;
+  background: var(--surface-alt);
+}
+.split-principal { background: var(--principal); transition: width 0.2s ease; }
+.split-gain { background: var(--accent); transition: width 0.2s ease; }
+.split-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px;
+  font-size: 0.78rem;
+  color: var(--ink-soft);
+  font-variant-numeric: tabular-nums;
+}
+.split-legend > span { display: inline-flex; align-items: center; gap: 5px; }
+.dot { display: inline-block; width: 8px; height: 8px; border-radius: 999px; }
+.dot-principal { background: var(--principal); }
+.dot-a { background: var(--accent); }
+
+/* Chart card */
+.chart-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.chart-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.section-title {
+  margin: 0;
+  font-size: 0.98rem;
+  font-weight: 700;
+}
+.chart-hint {
+  font-size: 0.76rem;
+  color: var(--ink-soft);
+}
+.chart-stage {
+  position: relative;
+  width: 100%;
+  min-width: 0;
+}
+.chart-wrap {
+  width: 100%;
+  min-width: 0;
+  touch-action: pan-y;
+}
+.chart-svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  user-select: none;
+}
+.chart-tick {
+  font-size: 11px;
+  fill: var(--ink-soft);
+  font-variant-numeric: tabular-nums;
+}
+.chart-hit { cursor: crosshair; }
+
+.chart-tooltip {
+  position: absolute;
+  z-index: 4;
+  min-width: 162px;
+  max-width: 230px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: #1f2a24f2;
+  color: #fffef9;
+  font-size: 0.78rem;
+  box-shadow: 0 6px 18px #00000028;
+  pointer-events: none;
+  font-variant-numeric: tabular-nums;
+}
+.tt-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  line-height: 1.45;
+}
+.tt-head { font-weight: 700; border-bottom: 1px solid #ffffff26; padding-bottom: 3px; margin-bottom: 3px; }
+.tt-a strong { color: #a7e0c2; }
+.tt-b strong { color: #f6b38b; }
+.tt-sub { opacity: 0.78; font-size: 0.73rem; }
+.tt-diff { border-top: 1px solid #ffffff26; margin-top: 3px; padding-top: 2px; }
+
+.chart-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 16px;
+  font-size: 0.8rem;
+  color: var(--ink-soft);
+}
+.leg-item { display: inline-flex; align-items: center; gap: 6px; }
+.leg-item[hidden] { display: none; }
+.swatch { display: inline-block; width: 14px; height: 3px; border-radius: 2px; }
+.sw-a { background: var(--accent); }
+.sw-b { background: var(--plan-b); }
+.sw-p { border-top: 2px dashed var(--principal); height: 0; }
+.sw-nom { border-top: 2px dashed #2d5a4666; height: 0; }
+
+/* Controls card */
+.controls-card {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.preset-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.chip {
+  min-height: 38px;
+  padding: 6px 12px;
+  border-radius: 999px;
+  font-size: 0.83rem;
+  font-weight: 600;
+  background: var(--surface-alt);
+  border: 1px solid var(--line);
+  color: var(--ink);
+  white-space: nowrap;
+}
+.chip:hover { border-color: var(--accent); }
+.chip.active { background: var(--accent-soft); border-color: var(--accent); color: var(--accent); }
+
+.plan-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.plan-tabs { flex: 1 1 170px; }
+.toggle-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: var(--tap-min);
+  font-size: 0.86rem;
+  font-weight: 600;
+  cursor: pointer;
+  user-select: none;
+  white-space: nowrap;
+}
+.toggle-wrap input[type="checkbox"] {
+  width: 18px;
+  height: 18px;
+  accent-color: var(--plan-b);
+  cursor: pointer;
+}
+
+.plan-copy-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 10px;
+  border-radius: var(--radius-sm);
+  background: var(--plan-b-soft);
+  font-size: 0.82rem;
+}
+.plan-copy-row[hidden] { display: none; }
+.plan-badge-b { color: var(--plan-b); font-weight: 700; }
+
+.field-group {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.field-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.field-head label {
+  font-size: 0.88rem;
+  font-weight: 600;
+  min-width: 0;
+}
+.num-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  padding: 0 9px;
+  min-height: 40px;
+  flex-shrink: 0;
+}
+.num-wrap:focus-within {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 2px var(--accent-soft);
+}
+.num-wrap input[type="number"] {
+  width: 6.2rem;
+  border: 0;
+  background: transparent;
+  padding: 6px 0;
+  font-size: 0.96rem;
+  font-weight: 600;
+  text-align: end;
+  font-variant-numeric: tabular-nums;
+  outline: none;
+}
+.cur-prefix, .unit-suffix {
+  font-size: 0.82rem;
+  color: var(--ink-soft);
+  font-weight: 600;
+  user-select: none;
+}
+input[type="range"] {
+  width: 100%;
+  height: 28px;
+  margin: 0;
+  accent-color: var(--accent);
+  cursor: pointer;
+}
+.controls-card.editing-b input[type="range"] {
+  accent-color: var(--plan-b);
+}
+.divider {
+  border: 0;
+  border-top: 1px solid var(--line);
+  margin: 2px 0;
+}
+
+.advanced-fold {
+  border-top: 1px solid var(--line);
+  padding-top: 8px;
+}
+.advanced-fold summary {
+  cursor: pointer;
+  min-height: var(--tap-min);
+  display: flex;
+  align-items: center;
+  font-size: 0.88rem;
+  font-weight: 600;
+  color: var(--ink-soft);
+  list-style: revert;
+}
+.advanced-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+  gap: 8px;
+  margin-top: 6px;
+}
+.select-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 0.8rem;
+  color: var(--ink-soft);
+}
+.select-field select {
+  width: 100%;
+  min-width: 0;
+  min-height: 42px;
+  padding: 6px 8px;
+  font-size: 0.88rem;
+  background: var(--bg);
+  border-color: var(--line);
+  color: var(--ink);
+}
+.formula-note {
+  margin: 10px 0 8px;
+  font-size: 0.78rem;
+  line-height: 1.45;
+  color: var(--ink-soft);
+}
+.btn-danger-soft {
+  width: 100%;
+  background: var(--danger-bg);
+  color: var(--danger);
+  font-weight: 600;
+  font-size: 0.88rem;
+}
+
+/* Fold cards (schedule & saved snapshots) */
+.fold-card { padding: 0; overflow: visible; }
+.fold-summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 12px 16px;
+  min-height: 52px;
+  font-weight: 700;
+  font-size: 0.94rem;
+  cursor: pointer;
+  list-style: none;
+}
+.fold-summary::-webkit-details-marker { display: none; }
+.fold-summary::after {
+  content: "+";
+  font-weight: 500;
+  font-size: 1.15rem;
+  line-height: 1;
+  color: var(--ink-soft);
+  margin-inline-start: auto;
+}
+.fold-card[open] > .fold-summary::after { content: "−"; }
+.badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 24px;
+  height: 24px;
+  padding: 0 7px;
+  border-radius: 999px;
+  background: var(--surface-alt);
+  color: var(--ink-soft);
+  font-size: 0.78rem;
+  font-variant-numeric: tabular-nums;
+}
+.btn-mini {
+  min-height: 36px;
+  min-width: auto;
+  padding: 4px 10px;
+  font-size: 0.8rem;
+  font-weight: 600;
+  border: 1px solid var(--line);
+  background: var(--bg);
+  border-radius: 8px;
+  white-space: nowrap;
+}
+.table-toolbar {
+  display: flex;
+  justify-content: flex-end;
+  padding: 8px 16px;
+  border-top: 1px solid var(--line);
+}
+.table-scroll {
+  overflow-x: auto;
+  border-top: 1px solid var(--line);
+  max-height: 320px;
+}
+.schedule-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.84rem;
+  font-variant-numeric: tabular-nums;
+}
+.schedule-table th, .schedule-table td {
+  padding: 8px 10px;
+  text-align: end;
+  border-bottom: 1px solid var(--line);
+  white-space: nowrap;
+}
+.schedule-table th:first-child, .schedule-table td:first-child { text-align: start; }
+.schedule-table thead th {
+  position: sticky;
+  top: 0;
+  background: var(--surface-alt);
+  color: var(--ink-soft);
+  font-weight: 600;
+}
+.schedule-table tbody tr:last-child td { border-bottom: 0; font-weight: 700; }
+.schedule-table .col-diff-pos { color: var(--plan-b); }
+
+/* Saved snapshots & JSON backup */
+.saved-body {
+  padding: 12px 16px 16px;
+  border-top: 1px solid var(--line);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.save-row {
+  display: flex;
+  gap: 8px;
+}
+.save-row input[type="text"] {
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: var(--tap-min);
+  padding: 8px 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--bg);
+  font-size: 0.92rem;
+}
+.btn-primary-inline {
+  background: var(--accent);
+  color: #fffef9;
+  font-weight: 600;
+  padding: 8px 14px;
+  white-space: nowrap;
+}
+.snapshot-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.snapshot-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 10px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--line);
+  background: var(--bg);
+  flex-wrap: wrap;
+}
+.snapshot-meta {
+  min-width: 0;
+  flex: 1 1 140px;
+}
+.snapshot-meta strong { display: block; font-size: 0.9rem; overflow-wrap: anywhere; }
+.snapshot-meta small { color: var(--ink-soft); font-size: 0.76rem; font-variant-numeric: tabular-nums; }
+.snapshot-actions { display: flex; gap: 6px; }
+.muted-note { margin: 0; font-size: 0.82rem; color: var(--ink-soft); }
+.backup-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding-top: 4px;
+}
+.btn-secondary {
+  flex: 1 1 140px;
+  background: var(--surface-alt);
+  border: 1px solid var(--line);
+  font-size: 0.86rem;
+  font-weight: 600;
+}
+
+/* Dialog */
+dialog {
+  color: inherit;
+  width: min(92vw, 30rem);
+  max-height: 86dvh;
+  overflow: auto;
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  background: var(--surface);
+  padding: 20px;
+}
+dialog::backdrop { background: #1f2a2452; }
+dialog form {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 10px;
+}
+dialog h2 { margin: 0; font-size: 1.15rem; }
+dialog h3 { margin: 14px 0 4px; font-size: 0.96rem; }
+dialog p { margin: 0 0 8px; font-size: 0.92rem; line-height: 1.5; }
+#close { width: var(--tap-min); height: var(--tap-min); padding: 0; font-size: 1.3rem; }
+#offline {
+  display: block;
+  margin-top: 12px;
+  text-align: center;
+  text-decoration: none;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+#update[hidden] { display: none; }
+#update { max-width: 100%; padding: 8px 12px; border-radius: 10px; background: var(--surface-alt); overflow-wrap: anywhere; }
+#update:disabled { opacity: 0.6; }
+#updateStatus:not(:empty) { display: block; margin-block: 6px; font-size: 0.9rem; }
+footer {
+  border-top: 1px solid var(--line);
+  margin-top: 1.25rem;
+  padding-top: 1rem;
+  font-size: 0.9rem;
+}
+.footer-links { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; }
+.footer-links a { min-height: 44px; display: inline-flex; align-items: center; color: var(--accent); }
+footer a, summary { color: var(--accent); }
+pre { white-space: pre-wrap; overflow-wrap: anywhere; font-size: 0.8rem; }
+
+/* Past versions */
+#versions { margin-block: 1rem; border-block: 1px solid var(--line); overflow-wrap: anywhere; }
+#versions summary { display: list-item; margin: 0; padding-block: 12px; min-height: 46px; font-weight: 600; cursor: pointer; }
+#versions[open] { padding-bottom: 10px; }
+#versions p { margin: 6px 0 12px; font-size: 0.9rem; line-height: 1.5; }
+.current-version { font-weight: 600; font-size: 0.9rem; }
+#pastVersions { list-style: none; padding: 0; margin: 0; }
+#pastVersions li { display: flex; align-items: center; gap: 6px; padding: 8px 0; border-top: 1px solid var(--line); flex-wrap: wrap; }
+#pastVersions div { flex: 1 0 6rem; font-weight: 600; font-variant-numeric: tabular-nums; }
+#pastVersions time { display: block; font-weight: 400; font-size: 0.82rem; color: var(--ink-soft); }
+#pastVersions a, #allVersions {
+  display: flex; align-items: center; justify-content: center;
+  color: inherit; background: var(--surface-alt); text-decoration: none;
+  padding: 8px 12px; border-radius: 10px; min-width: 48px; min-height: 44px;
+}
+#pastVersions span { display: flex; flex-wrap: wrap; gap: 6px; flex: 2 0 max-content; max-width: 100%; }
+#allVersions { width: 100%; margin-top: 6px; }
+#versions [hidden] { display: none; }
+
+/* Top-layer toast with optional Undo */
+#toast {
+  position: fixed;
+  inset: auto auto calc(env(safe-area-inset-bottom, 0px) + 18px) 50%;
+  transform: translateX(-50%);
+  margin: 0;
+  padding: 10px 14px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--ink);
+  color: var(--surface);
+  font-size: 0.9rem;
+  max-width: min(92vw, 26rem);
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  box-shadow: 0 8px 24px #00000033;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.18s ease;
+}
+#toast:popover-open, #toast.show { opacity: 1; }
+#toast.interactive { pointer-events: auto; }
+#toastUndo {
+  min-width: auto;
+  min-height: 32px;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: #ffffff24;
+  color: #fffef9;
+  font-size: 0.82rem;
+  font-weight: 700;
+}
+#toastUndo[hidden] { display: none; }
+#toast:not(:popover-open):not(.show) { display: none; visibility: hidden; }
+
+.error-banner {
+  position: fixed;
+  bottom: 12px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 14px;
+  background: var(--danger-bg);
+  color: var(--danger);
+  border: 1px solid var(--danger);
+  border-radius: var(--radius-sm);
+  font-size: 0.88rem;
+  z-index: 999;
+  max-width: 94vw;
+}
+.error-banner[hidden] { display: none; }
+
+@media (max-width: 480px) {
+  .card { padding: 14px; }
+  .kpi-figure { font-size: 1.85rem; }
+  .kpi-breakdown { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 12px; }
+  .metric strong { font-size: 0.96rem; white-space: nowrap; }
+  .metric-diff {
+    grid-column: 1 / -1;
+    flex-direction: row;
+    align-items: baseline;
+    justify-content: space-between;
+    background: var(--plan-b-soft);
+    padding: 7px 10px;
+    border-radius: 9px;
+  }
+  .num-wrap input[type="number"] { width: 5.2rem; }
+  .topbar { gap: 8px; }
+  .chip { min-height: 36px; padding: 5px 10px; font-size: 0.8rem; }
+  .chart-tick { font-size: 10.5px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+</style>
+</head>
+<body>
+  <div class="app-shell">
+    <header class="topbar">
+      <div class="brand-block">
+        <h1 class="app-title" data-text="appTitle">Compound Lab</h1>
+        <span class="version-meta" dir="ltr"><span id="version"></span> <span class="author-by">by TaiOne</span></span>
+      </div>
+      <div class="topbar-actions">
+        <select id="language" aria-label="Language"></select>
+        <button id="help" type="button" aria-label="Help" aria-haspopup="dialog">?</button>
+      </div>
+    </header>
+
+    <main class="workspace">
+      <section class="results-col" aria-label="Results and chart">
+        <div class="card kpi-card">
+          <div class="kpi-top">
+            <div class="segmented" role="group" aria-label="Display value mode">
+              <button id="modeNominal" type="button" aria-pressed="true" data-text="modeNominal">Nominal</button>
+              <button id="modeReal" type="button" aria-pressed="false" data-text="modeReal">Today's value</button>
+            </div>
+            <button id="shareBtn" type="button" class="btn-ghost" data-text="share">Share</button>
+          </div>
+
+          <div class="kpi-main">
+            <div class="kpi-label" id="kpiLabel" data-text="projectedValueA">Plan A projected value</div>
+            <output id="kpiPrimary" class="kpi-figure" dir="ltr">$0</output>
+            <div class="kpi-alt" id="kpiAlt"></div>
+          </div>
+
+          <div class="kpi-breakdown">
+            <div class="metric">
+              <span data-text="totalPrincipal">Total invested</span>
+              <strong id="kpiPrincipal" dir="ltr">$0</strong>
+            </div>
+            <div class="metric">
+              <span data-text="totalGain">Compound growth</span>
+              <strong id="kpiGain" dir="ltr">$0</strong>
+            </div>
+            <div class="metric metric-diff" id="diffMetric">
+              <span data-text="planDiff">Plan B vs A</span>
+              <strong id="kpiDiff" dir="ltr">+$0</strong>
+            </div>
+          </div>
+
+          <div class="split-bar" aria-hidden="true">
+            <div id="barPrincipal" class="split-principal"></div>
+            <div id="barGain" class="split-gain"></div>
+          </div>
+          <div class="split-legend">
+            <span><i class="dot dot-principal"></i><span id="pctPrincipal">0%</span> <span data-text="principalShort">Principal</span></span>
+            <span><i class="dot dot-a"></i><span id="pctGain">0%</span> <span data-text="gainShort">Growth</span></span>
+          </div>
+        </div>
+
+        <div class="card chart-card">
+          <div class="chart-head">
+            <h2 class="section-title" data-text="chartTitle">Growth trajectory</h2>
+            <span class="chart-hint" data-text="chartHint">Drag chart to inspect years</span>
+          </div>
+          <div class="chart-stage">
+            <div id="chartWrap" class="chart-wrap"></div>
+            <div id="chartTooltip" class="chart-tooltip" hidden></div>
+          </div>
+          <div class="chart-legend" id="chartLegend">
+            <span class="leg-item"><i class="swatch sw-a"></i><span data-text="planA">Plan A</span></span>
+            <span class="leg-item" id="legB"><i class="swatch sw-b"></i><span data-text="planB">Plan B</span></span>
+            <span class="leg-item"><i class="swatch sw-p"></i><span data-text="principalShort">Principal</span></span>
+            <span class="leg-item" id="legNomRef" hidden><i class="swatch sw-nom"></i><span data-text="nominalRef">Nominal ref</span></span>
+          </div>
+        </div>
+
+        <details id="tableDetails" class="card fold-card">
+          <summary class="fold-summary">
+            <span data-text="scheduleTitle">Yearly breakdown</span>
+          </summary>
+          <div class="table-toolbar">
+            <button id="exportCsv" type="button" class="btn-mini" data-text="exportCsv">Export CSV</button>
+          </div>
+          <div class="table-scroll">
+            <table class="schedule-table">
+              <thead>
+                <tr>
+                  <th data-text="colYear">Year</th>
+                  <th data-text="principalShort">Principal</th>
+                  <th data-text="colPlanA">Plan A</th>
+                  <th id="thPlanB" data-text="colPlanB">Plan B</th>
+                  <th id="thDiff" data-text="colDiff">B − A</th>
+                </tr>
+              </thead>
+              <tbody id="scheduleBody"></tbody>
+            </table>
+          </div>
+        </details>
+
+        <details id="savedDetails" class="card fold-card">
+          <summary class="fold-summary">
+            <span data-text="savedTitle">Saved scenarios &amp; backup</span>
+            <span class="badge" id="savedCount">0</span>
+          </summary>
+          <div class="saved-body">
+            <div class="save-row">
+              <input id="snapshotName" type="text" maxlength="40" data-placeholder="snapshotPlaceholder" placeholder="Scenario name (e.g. Retirement 6.5%)">
+              <button id="saveSnapshot" type="button" class="btn-primary-inline" data-text="saveScenario">Save</button>
+            </div>
+            <ul id="snapshotList" class="snapshot-list"></ul>
+            <p id="snapshotEmpty" class="muted-note" data-text="snapshotEmpty">No saved scenarios yet. Save the current A/B setup to compare later.</p>
+            <div class="backup-row">
+              <button id="exportJson" type="button" class="btn-secondary" data-text="exportJson">Export JSON backup</button>
+              <button id="importJsonBtn" type="button" class="btn-secondary" data-text="importJson">Import JSON</button>
+              <input id="importJsonFile" type="file" accept=".json,application/json" hidden>
+            </div>
+          </div>
+        </details>
+      </section>
+
+      <aside class="controls-col" aria-label="Simulation inputs">
+        <div class="card controls-card">
+          <div class="preset-row" role="group" aria-label="Quick scenarios">
+            <button id="presetRetirement" type="button" class="chip" data-text="presetRetirement">Retirement</button>
+            <button id="presetHome" type="button" class="chip" data-text="presetHome">Home deposit</button>
+            <button id="presetInflation" type="button" class="chip" data-text="presetInflation">Inflation gap</button>
+          </div>
+
+          <div class="plan-header">
+            <div class="segmented plan-tabs" role="tablist" aria-label="Edit plan">
+              <button id="tabPlanA" type="button" role="tab" aria-selected="true" class="tab-a" data-text="planA">Plan A</button>
+              <button id="tabPlanB" type="button" role="tab" aria-selected="false" class="tab-b" data-text="planB">Plan B</button>
+            </div>
+            <label class="toggle-wrap">
+              <input id="compareToggle" type="checkbox" checked>
+              <span data-text="compareLabel">Compare B</span>
+            </label>
+          </div>
+
+          <div id="planCopyRow" class="plan-copy-row" hidden>
+            <span class="plan-badge-b" data-text="editingPlanB">Editing Plan B</span>
+            <button id="copyAToB" type="button" class="btn-mini" data-text="copyAToB">Copy from A</button>
+          </div>
+
+          <div class="field-group">
+            <div class="field-head">
+              <label for="principalInput" data-text="principalLabel">Starting amount</label>
+              <div class="num-wrap">
+                <span class="cur-prefix" data-cur-prefix>$</span>
+                <input id="principalInput" type="number" min="0" max="100000000" step="500" inputmode="decimal">
+              </div>
+            </div>
+            <input id="principalRange" type="range" min="0" max="200000" step="500" aria-label="Starting amount slider">
+          </div>
+
+          <div class="field-group">
+            <div class="field-head">
+              <label for="monthlyInput" data-text="monthlyLabel">Monthly contribution</label>
+              <div class="num-wrap">
+                <span class="cur-prefix" data-cur-prefix>$</span>
+                <input id="monthlyInput" type="number" min="0" max="10000000" step="50" inputmode="decimal">
+              </div>
+            </div>
+            <input id="monthlyRange" type="range" min="0" max="5000" step="50" aria-label="Monthly contribution slider">
+          </div>
+
+          <div class="field-group">
+            <div class="field-head">
+              <label for="rateInput" data-text="rateLabel">Annual return (%)</label>
+              <div class="num-wrap">
+                <input id="rateInput" type="number" min="0" max="30" step="0.1" inputmode="decimal">
+                <span class="unit-suffix">%</span>
+              </div>
+            </div>
+            <input id="rateRange" type="range" min="0" max="15" step="0.1" aria-label="Annual return slider">
+          </div>
+
+          <hr class="divider">
+
+          <div class="field-group">
+            <div class="field-head">
+              <label for="yearsInput" data-text="yearsLabel">Investment horizon</label>
+              <div class="num-wrap">
+                <input id="yearsInput" type="number" min="1" max="60" step="1" inputmode="numeric">
+                <span class="unit-suffix" data-text="yearsUnit">yr</span>
+              </div>
+            </div>
+            <input id="yearsRange" type="range" min="1" max="50" step="1" aria-label="Investment horizon slider">
+          </div>
+
+          <div class="field-group">
+            <div class="field-head">
+              <label for="inflationInput" data-text="inflationLabel">Inflation rate (%)</label>
+              <div class="num-wrap">
+                <input id="inflationInput" type="number" min="0" max="15" step="0.1" inputmode="decimal">
+                <span class="unit-suffix">%</span>
+              </div>
+            </div>
+            <input id="inflationRange" type="range" min="0" max="10" step="0.1" aria-label="Inflation rate slider">
+          </div>
+
+          <details id="advancedDetails" class="advanced-fold">
+            <summary data-text="advancedSettings">Assumptions &amp; currency</summary>
+            <div class="advanced-grid">
+              <label class="select-field">
+                <span data-text="currencyLabel">Currency</span>
+                <select id="currencySelect"></select>
+              </label>
+              <label class="select-field">
+                <span data-text="frequencyLabel">Compounding</span>
+                <select id="frequencySelect">
+                  <option value="12" data-text="freqMonthly">Monthly</option>
+                  <option value="4" data-text="freqQuarterly">Quarterly</option>
+                  <option value="1" data-text="freqAnnual">Annually</option>
+                </select>
+              </label>
+              <label class="select-field">
+                <span data-text="timingLabel">Contribution timing</span>
+                <select id="timingSelect">
+                  <option value="end" data-text="timingEnd">End of month</option>
+                  <option value="start" data-text="timingStart">Start of month</option>
+                </select>
+              </label>
+            </div>
+            <p class="formula-note" data-text="formulaNote"></p>
+            <button id="resetBtn" type="button" class="btn-danger-soft" data-text="resetDefaults">Reset defaults</button>
+          </details>
+        </div>
+      </aside>
+    </main>
+  </div>
+
+  <dialog aria-labelledby="guide">
+    <form method="dialog">
+      <h2 id="guide" data-text="help">Help</h2>
+      <button id="close" aria-label="Close">×</button>
+    </form>
+    <p data-text="helpIntro"></p>
+    <h3 data-text="helpCalcTitle">How it calculates</h3>
+    <p data-text="helpCalcBody"></p>
+    <h3 data-text="helpPrivacyTitle">Privacy &amp; backup</h3>
+    <p data-text="helpPrivacyBody"></p>
+    <p data-text="fixedVersion"></p>
+    <footer>
+      <p data-text="author"></p>
+      <div class="footer-links">
+        <a id="moreApps" href="https://peterkuo.github.io/webApps/" target="_blank" rel="noopener noreferrer" data-text="moreApps">Explore other apps by TaiOne ↗</a>
+        <a id="feedback" href="https://peterkuo.github.io/webApps/feedback/?app=compound-lab&amp;lang=en" target="_blank" rel="noopener noreferrer" data-text="feedback">Report issue / suggestion / wish</a>
+        <details dir="ltr" lang="en"><summary>© 2026 TaiOne · MIT License</summary><pre>MIT License
+
+Copyright (c) 2026 TaiOne
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.</pre></details>
+      </div>
+    </footer>
+  </dialog>
+
+  <div id="toast" popover="manual" role="status" aria-live="polite">
+    <span id="toastText"></span>
+    <button id="toastUndo" type="button" hidden data-text="undo">Undo</button>
+  </div>
+  <div id="errorBanner" class="error-banner" hidden role="alert">
+    <span data-text="unexpectedError">Something went wrong. Reload or reset defaults.</span>
+    <button id="errorReload" type="button" data-text="resetDefaults">Reset defaults</button>
+  </div>
+<script>
+const RELEASE = 'v002';
+</script>
+<script>
+'use strict';
+
+const messages = {
+  "en": {
+    "name": "English",
+    "appTitle": "Compound Lab",
+    "pageTitle": "Compound Lab — Compound Interest & Inflation Chart",
+    "modeNominal": "Nominal",
+    "modeReal": "Today's value",
+    "share": "Share",
+    "projectedValueA": "Plan A projected value",
+    "totalPrincipal": "Total invested",
+    "totalGain": "Compound growth",
+    "planDiff": "Plan B vs A",
+    "principalShort": "Principal",
+    "gainShort": "Growth",
+    "chartTitle": "Growth trajectory",
+    "chartHint": "Drag chart to inspect years",
+    "chartAria": "Interactive compound interest growth chart comparing Plan A, invested principal, and Plan B.",
+    "planA": "Plan A",
+    "planB": "Plan B",
+    "nominalRef": "Nominal ref",
+    "scheduleTitle": "Yearly breakdown",
+    "exportCsv": "Export CSV",
+    "colYear": "Year",
+    "colPlanA": "Plan A",
+    "colPlanB": "Plan B",
+    "colDiff": "B − A",
+    "savedTitle": "Saved scenarios & backup",
+    "snapshotPlaceholder": "Scenario name (e.g. Retirement 6.5%)",
+    "saveScenario": "Save",
+    "snapshotEmpty": "No saved scenarios yet. Save the current A/B setup to compare later.",
+    "loadBtn": "Load",
+    "deleteBtn": "Delete",
+    "exportJson": "Export JSON backup",
+    "importJson": "Import JSON",
+    "presetRetirement": "Retirement",
+    "presetHome": "Home deposit",
+    "presetInflation": "Inflation gap",
+    "compareLabel": "Compare B",
+    "editingPlanB": "Editing Plan B",
+    "copyAToB": "Copy from A",
+    "principalLabel": "Starting amount",
+    "monthlyLabel": "Monthly contribution",
+    "rateLabel": "Annual return (%)",
+    "yearsLabel": "Investment horizon",
+    "yearsUnit": "yr",
+    "yrShort": "y",
+    "yearLabel": "Year {n}",
+    "inflationLabel": "Inflation rate (%)",
+    "advancedSettings": "Assumptions & currency",
+    "currencyLabel": "Currency",
+    "frequencyLabel": "Compounding",
+    "freqMonthly": "Monthly",
+    "freqQuarterly": "Quarterly",
+    "freqAnnual": "Annually",
+    "timingLabel": "Contribution timing",
+    "timingEnd": "End of month",
+    "timingStart": "Start of month",
+    "formulaNote": "Uses equivalent monthly compounding for the selected nominal annual rate. Today's value discounts future balances by (1 + inflation)^years. Projections are illustrative and do not account for taxes or fees.",
+    "resetDefaults": "Reset defaults",
+    "helpIntro": "Explore lump-sum and monthly recurring investments with real purchasing-power adjustment and side-by-side A/B plan comparison — fast, ad-free, and fully offline.",
+    "helpCalcTitle": "How it calculates",
+    "helpCalcBody": "Switch between Nominal and Today's value to see inflation impact. Enable Compare B to overlay a second scenario on the same chart. Drag or hover over any year on the chart to inspect exact figures.",
+    "helpPrivacyTitle": "Privacy & backup",
+    "helpPrivacyBody": "All numbers and saved scenarios stay only on your device. Share links encode parameters locally in the URL fragment. Use Export JSON backup to archive or transfer your saved scenarios.",
+    "moreApps": "Explore other apps by TaiOne ↗",
+    "undo": "Undo",
+    "unexpectedError": "Something went wrong. Reload or reset defaults.",
+    "reload": "Reload",
+    "altRealPrefix": "Today's purchasing power: ",
+    "altNominalPrefix": "Future nominal balance: ",
+    "copiedShare": "Plan summary & link copied",
+    "sharedPlan": "Shared plan summary",
+    "copiedPlanA": "Copied Plan A into Plan B",
+    "savedOk": "Scenario saved",
+    "loadedOk": "Scenario loaded",
+    "deletedUndo": "Scenario deleted",
+    "resetDone": "Reset to defaults",
+    "restored": "Restored",
+    "exportDone": "File downloaded",
+    "importDone": "Backup imported",
+    "importFailed": "Could not read backup file",
+    "nameRequired": "Enter a scenario name first",
+    "shareSummaryLine": "{years}-year projection ({mode}, {inf}% inflation): Plan A {valA} (invested {prinA}, growth {gainA})",
+    "shareCompareLine": "Plan B {valB} ({diff} vs A)",
+    "pastTitle": "Version history",
+    "pastCurrent": "Current version",
+    "pastHint": "Open a fixed version in a new tab with separate settings, or download its HTML file. Your current app stays unchanged.",
+    "openPast": "Open",
+    "savePast": "Download",
+    "pastAll": "Show all versions",
+    "pastLoading": "Loading…",
+    "pastEmpty": "No earlier versions available.",
+    "pastUnavailable": "Connect to the internet and reopen version history to retry.",
+    "language": "Language",
+    "auto": "Automatic",
+    "help": "Help",
+    "close": "Close",
+    "installApple": "In Safari, tap Share → Add to Home Screen → Add.",
+    "installAndroid": "In Chrome, open the ⋮ menu and choose Install or Add to Home screen. Follow the prompts.",
+    "download": "Download offline HTML",
+    "browserUpdates": "Your browser checks for updates when you open this page.",
+    "updates": "To update this installed app, select “Check for updates and install”. The new version takes effect next time you open it.",
+    "downloadHelp": "Save the current version as an offline HTML file. This does not update the installed app. Download again for a newer version.",
+    "fixedVersion": "The HTML file never updates itself, even online. Download it again for a newer version.",
+    "author": "TaiOne sounds like Taiwan. If these little tools make your day a bit easier, I hope they’ll bring Taiwan a little closer to your heart.",
+    "feedback": "Report issue / suggestion / wish",
+    "checkUpdate": "Check for updates and install",
+    "checking": "Checking…",
+    "latest": "Already up to date.",
+    "updated": "Update saved. It will apply next time you open the app.",
+    "updateFailed": "Update failed. Try again when online."
+  },
+  "zh-TW": {
+    "name": "繁體中文",
+    "appTitle": "複利定期定額圖表",
+    "pageTitle": "複利定期定額圖表 — Compound Lab",
+    "modeNominal": "名目價值",
+    "modeReal": "實質購買力",
+    "share": "分享方案",
+    "projectedValueA": "方案 A 預估總資產",
+    "totalPrincipal": "累積投入本金",
+    "totalGain": "複利收益",
+    "planDiff": "方案 B − A",
+    "principalShort": "本金",
+    "gainShort": "收益",
+    "chartTitle": "資產成長曲線",
+    "chartHint": "拖曳圖表查看各年數值",
+    "chartAria": "互動式複利成長圖表，比較方案 A、累積本金與方案 B。",
+    "planA": "方案 A",
+    "planB": "方案 B",
+    "nominalRef": "名目參考線",
+    "scheduleTitle": "年度明細表",
+    "exportCsv": "匯出 CSV",
+    "colYear": "年",
+    "colPlanA": "方案 A",
+    "colPlanB": "方案 B",
+    "colDiff": "B − A",
+    "savedTitle": "我的試算方案與備份",
+    "snapshotPlaceholder": "輸入方案名稱（例如：退休 6.5%）",
+    "saveScenario": "儲存",
+    "snapshotEmpty": "尚未儲存方案。把目前的 A/B 參數存下來，方便日後比較。",
+    "loadBtn": "載入",
+    "deleteBtn": "刪除",
+    "exportJson": "匯出 JSON 備份",
+    "importJson": "匯入 JSON",
+    "presetRetirement": "退休長期",
+    "presetHome": "買房頭期",
+    "presetInflation": "高通膨對比",
+    "compareLabel": "比較方案 B",
+    "editingPlanB": "正在編輯方案 B",
+    "copyAToB": "從 A 複製",
+    "principalLabel": "單筆初始本金",
+    "monthlyLabel": "每月定期定額",
+    "rateLabel": "年化報酬率 (%)",
+    "yearsLabel": "投資期間",
+    "yearsUnit": "年",
+    "yrShort": "年",
+    "yearLabel": "第 {n} 年",
+    "inflationLabel": "預期年通膨率 (%)",
+    "advancedSettings": "計算假設與幣別",
+    "currencyLabel": "貨幣符號",
+    "frequencyLabel": "複利頻率",
+    "freqMonthly": "每月",
+    "freqQuarterly": "每季",
+    "freqAnnual": "每年",
+    "timingLabel": "每月投入時點",
+    "timingEnd": "期末投入",
+    "timingStart": "期初投入",
+    "formulaNote": "依所選名目年利率換算等效月利率逐月複利。實質購買力將未來餘額除以 (1 + 通膨率)^年數。結果僅供試算參考，未計稅費與手續費。",
+    "resetDefaults": "重設預設值",
+    "helpIntro": "整合單筆與每月定期定額複利成長圖、扣通膨實質購買力切換與 A/B 方案疊圖比較；零廣告、免登入、完全離線可用。",
+    "helpCalcTitle": "使用方式與計算說明",
+    "helpCalcBody": "可隨時切換「名目價值」與「實質購買力」觀察通膨侵蝕。開啟「比較方案 B」即可在同一張圖疊圖比較差異；滑動或懸停圖表可查看任一年度的明細。",
+    "helpPrivacyTitle": "隱私與備份",
+    "helpPrivacyBody": "所有輸入數字與儲存方案僅留在你的裝置本機。分享連結將參數編碼於網址 # 片段中，不會上傳至伺服器。建議定期使用「匯出 JSON 備份」保存自訂方案。",
+    "moreApps": "查看 TaiOne 的其他應用程式 ↗",
+    "undo": "復原",
+    "unexpectedError": "發生非預期錯誤，請重新載入或重設預設值。",
+    "reload": "重新載入",
+    "altRealPrefix": "折合今日購買力：",
+    "altNominalPrefix": "未來帳面名目值：",
+    "copiedShare": "已複製方案摘要與分享連結",
+    "sharedPlan": "已分享試算摘要",
+    "copiedPlanA": "已將方案 A 複製到方案 B",
+    "savedOk": "已儲存試算方案",
+    "loadedOk": "已載入方案",
+    "deletedUndo": "已刪除方案",
+    "resetDone": "已重設為預設值",
+    "restored": "已復原",
+    "exportDone": "檔案已下載",
+    "importDone": "已匯入備份",
+    "importFailed": "無法讀取備份檔",
+    "nameRequired": "請先輸入方案名稱",
+    "shareSummaryLine": "{years} 年複利試算（{mode}，通膨 {inf}%）：方案 A {valA}（本金 {prinA}，收益 {gainA}）",
+    "shareCompareLine": "方案 B {valB}（與 A 差額 {diff}）",
+    "pastTitle": "歷史版本",
+    "pastCurrent": "目前版本",
+    "pastHint": "開啟舊版會另開分頁，版本固定、設定分開保存，不影響目前版本。也可下載單檔 HTML。",
+    "openPast": "開啟",
+    "savePast": "下載",
+    "pastAll": "顯示全部版本",
+    "pastLoading": "載入中…",
+    "pastEmpty": "目前沒有可用的舊版。",
+    "pastUnavailable": "無法載入。請確認網路連線後重新展開歷史版本。",
+    "language": "語言",
+    "auto": "自動偵測",
+    "help": "使用說明",
+    "close": "關閉",
+    "installApple": "在 Safari 點「分享」→「加入主畫面」→「加入」。",
+    "installAndroid": "在 Chrome 點「⋮」，選擇「安裝」或「加到主畫面」，再依畫面提示操作。",
+    "download": "下載離線版 HTML",
+    "browserUpdates": "連網開啟或重新載入時，瀏覽器會自動檢查並套用新版。",
+    "updates": "主畫面版只在你按「檢查更新並安裝」時更新，下次開啟時生效。",
+    "downloadHelp": "另存目前版本為離線 HTML。下載不會更新主畫面版。要用新版，請更新後再下載。",
+    "fixedVersion": "離線 HTML 即使連網也不會自動更新。想用新版時，請重新下載。",
+    "author": "TaiOne，諧音「臺灣」。希望你喜歡這些小工具，也因此多喜歡臺灣一點。",
+    "feedback": "回報問題／建議／敲碗",
+    "checkUpdate": "檢查更新並安裝",
+    "checking": "檢查中…",
+    "latest": "已是最新版。",
+    "updated": "新版已下載，下次開啟時生效。",
+    "updateFailed": "更新失敗，請確認連線後再試。"
+  },
+  "zh-CN": {
+    "name": "简体中文",
+    "appTitle": "复利定投图表",
+    "pageTitle": "复利定投图表 — Compound Lab",
+    "modeNominal": "名义价值",
+    "modeReal": "实际购买力",
+    "share": "分享方案",
+    "projectedValueA": "方案 A 预估总资产",
+    "totalPrincipal": "累计投入本金",
+    "totalGain": "复利收益",
+    "planDiff": "方案 B − A",
+    "principalShort": "本金",
+    "gainShort": "收益",
+    "chartTitle": "资产增长曲线",
+    "chartHint": "拖动图表查看各年数值",
+    "chartAria": "交互式复利增长图表，比较方案 A、累计本金与方案 B。",
+    "planA": "方案 A",
+    "planB": "方案 B",
+    "nominalRef": "名义参考线",
+    "scheduleTitle": "年度明细表",
+    "exportCsv": "导出 CSV",
+    "colYear": "年",
+    "colPlanA": "方案 A",
+    "colPlanB": "方案 B",
+    "colDiff": "B − A",
+    "savedTitle": "我的方案与备份",
+    "snapshotPlaceholder": "输入方案名称（如：退休 6.5%）",
+    "saveScenario": "保存",
+    "snapshotEmpty": "暂无保存方案。可将当前 A/B 参数存下来便于对比。",
+    "loadBtn": "载入",
+    "deleteBtn": "删除",
+    "exportJson": "导出 JSON 备份",
+    "importJson": "导入 JSON",
+    "presetRetirement": "退休长期",
+    "presetHome": "购房首付",
+    "presetInflation": "高通胀对比",
+    "compareLabel": "对比方案 B",
+    "editingPlanB": "正在编辑方案 B",
+    "copyAToB": "从 A 复制",
+    "principalLabel": "单笔初始本金",
+    "monthlyLabel": "每月定投金额",
+    "rateLabel": "年化收益率 (%)",
+    "yearsLabel": "投资期限",
+    "yearsUnit": "年",
+    "yrShort": "年",
+    "yearLabel": "第 {n} 年",
+    "inflationLabel": "预期通胀率 (%)",
+    "advancedSettings": "计算假设与币种",
+    "currencyLabel": "货币符号",
+    "frequencyLabel": "复利频率",
+    "freqMonthly": "每月",
+    "freqQuarterly": "每季",
+    "freqAnnual": "每年",
+    "timingLabel": "每月投入时点",
+    "timingEnd": "期末投入",
+    "timingStart": "期初投入",
+    "formulaNote": "按所选名义年利率换算等效月利率逐月复利。实际购买力将未来余额除以 (1 + 通胀率)^年数。结果仅供参考，未计税费。",
+    "resetDefaults": "恢复默认",
+    "helpIntro": "支持单笔与每月定投复利曲线、扣通胀实际购买力切换及 A/B 方案叠图对比，无广告、免登录、完全离线。",
+    "helpCalcTitle": "使用方式与计算说明",
+    "helpCalcBody": "可随时切换名义价值与实际购买力查看通胀影响。开启对比方案 B 即可在同一图表叠加对比。拖动图表查看任意年份明细。",
+    "helpPrivacyTitle": "隐私与备份",
+    "helpPrivacyBody": "所有数据仅保存在本机。分享链接将参数放在 # 片段中，不上传服务器。可用 JSON 备份保存或迁移方案。",
+    "moreApps": "查看 TaiOne 的其他应用 ↗",
+    "undo": "撤销",
+    "unexpectedError": "发生意外错误，请重新加载或恢复默认。",
+    "reload": "重新加载",
+    "altRealPrefix": "折合今日购买力：",
+    "altNominalPrefix": "未来账面名义值：",
+    "copiedShare": "已复制方案摘要与链接",
+    "sharedPlan": "已分享方案摘要",
+    "copiedPlanA": "已将方案 A 复制到方案 B",
+    "savedOk": "方案已保存",
+    "loadedOk": "已载入方案",
+    "deletedUndo": "已删除方案",
+    "resetDone": "已恢复默认",
+    "restored": "已撤销",
+    "exportDone": "文件已下载",
+    "importDone": "备份已导入",
+    "importFailed": "无法读取备份文件",
+    "nameRequired": "请先输入方案名称",
+    "shareSummaryLine": "{years} 年复利试算（{mode}，通胀 {inf}%）：方案 A {valA}（本金 {prinA}，收益 {gainA}）",
+    "shareCompareLine": "方案 B {valB}（与 A 差额 {diff}）",
+    "pastTitle": "历史版本",
+    "pastCurrent": "当前版本",
+    "pastHint": "旧版会在新标签页中打开，版本固定，设置单独保存，不影响当前版本。也可下载单个 HTML 文件。",
+    "openPast": "打开",
+    "savePast": "下载",
+    "pastAll": "显示全部版本",
+    "pastLoading": "正在加载…",
+    "pastEmpty": "暂无可用的旧版。",
+    "pastUnavailable": "加载失败。请联网后重新展开历史版本。",
+    "language": "语言",
+    "auto": "自动检测",
+    "help": "使用说明",
+    "close": "关闭",
+    "installApple": "在 Safari 中点“分享”→“添加到主屏幕”→“添加”。",
+    "installAndroid": "在 Chrome 中点按“⋮”，选择“安装”或“添加到主屏幕”，再按提示操作。",
+    "download": "下载离线版 HTML",
+    "browserUpdates": "浏览器每次打开时自动检查并更新。",
+    "updates": "主屏幕版仅在你点击“检查更新并安装”时更新，下次打开时生效。",
+    "downloadHelp": "将当前版本另存为离线 HTML。下载不会更新已安装的应用。更新后请重新下载。",
+    "fixedVersion": "离线 HTML 即使联网也不会自动更新。想用新版时，请重新下载。",
+    "author": "TaiOne，谐音“台湾”。希望你喜欢这些小工具，也因此多喜欢台湾一点。",
+    "feedback": "反馈问题／建议／许愿",
+    "checkUpdate": "检查更新并安装",
+    "checking": "检查中…",
+    "latest": "已是最新版。",
+    "updated": "新版已下载，下次打开时生效。",
+    "updateFailed": "更新失败，请检查网络后重试。"
+  },
+  "ja": {
+    "name": "日本語",
+    "appTitle": "複利・積立シミュレーター",
+    "pageTitle": "複利・積立シミュレーター — Compound Lab",
+    "modeNominal": "名目額",
+    "modeReal": "実質価値",
+    "share": "共有",
+    "projectedValueA": "プランA 将来資産",
+    "totalPrincipal": "投資元本",
+    "totalGain": "運用収益",
+    "planDiff": "B − A 差額",
+    "principalShort": "元本",
+    "gainShort": "収益",
+    "chartTitle": "資産推移グラフ",
+    "chartHint": "ドラッグして各年を確認",
+    "chartAria": "プランA・元本・プランBの複利成長グラフ。",
+    "planA": "プランA",
+    "planB": "プランB",
+    "nominalRef": "名目参考線",
+    "scheduleTitle": "年別内訳",
+    "exportCsv": "CSV出力",
+    "colYear": "年",
+    "colPlanA": "プランA",
+    "colPlanB": "プランB",
+    "colDiff": "B − A",
+    "savedTitle": "保存プラン・バックアップ",
+    "snapshotPlaceholder": "プラン名（例：老後 6.5%）",
+    "saveScenario": "保存",
+    "snapshotEmpty": "保存されたプランはまだありません。",
+    "loadBtn": "読込",
+    "deleteBtn": "削除",
+    "exportJson": "JSON保存",
+    "importJson": "JSON読込",
+    "presetRetirement": "老後資金",
+    "presetHome": "住宅頭金",
+    "presetInflation": "インフレ差",
+    "compareLabel": "Bと比較",
+    "editingPlanB": "プランBを編集中",
+    "copyAToB": "Aからコピー",
+    "principalLabel": "初期投資額",
+    "monthlyLabel": "毎月の積立額",
+    "rateLabel": "年利 (%)",
+    "yearsLabel": "運用期間",
+    "yearsUnit": "年",
+    "yrShort": "年",
+    "yearLabel": "{n}年目",
+    "inflationLabel": "インフレ率 (%)",
+    "advancedSettings": "計算前提・通貨",
+    "currencyLabel": "通貨",
+    "frequencyLabel": "複利周期",
+    "freqMonthly": "毎月",
+    "freqQuarterly": "四半期",
+    "freqAnnual": "毎年",
+    "timingLabel": "積立タイミング",
+    "timingEnd": "月末",
+    "timingStart": "月初",
+    "formulaNote": "名目年利から等価月利へ換算して複利計算。実質価値は(1+インフレ率)^年数で割引。税金・手数料は考慮していません。",
+    "resetDefaults": "初期化",
+    "helpIntro": "一括＋積立の複利成長グラフ、インフレ調整、A/Bプラン比較を広告なし・オフラインで使えます。",
+    "helpCalcTitle": "計算方法",
+    "helpCalcBody": "名目額と実質価値を切り替えられます。グラフ上をドラッグして各年の数値を確認できます。",
+    "helpPrivacyTitle": "プライバシー",
+    "helpPrivacyBody": "すべての数値は端末内のみに保存されます。JSONバックアップで保存・移行できます。",
+    "moreApps": "TaiOne の他のアプリを見る ↗",
+    "undo": "元に戻す",
+    "unexpectedError": "エラーが発生しました。再読み込みしてください。",
+    "reload": "再読み込み",
+    "altRealPrefix": "現在の購買力換算：",
+    "altNominalPrefix": "将来の名目額：",
+    "copiedShare": "概要とリンクをコピーしました",
+    "sharedPlan": "共有しました",
+    "copiedPlanA": "AをBにコピーしました",
+    "savedOk": "保存しました",
+    "loadedOk": "読み込みました",
+    "deletedUndo": "削除しました",
+    "resetDone": "初期化しました",
+    "restored": "元に戻しました",
+    "exportDone": "ダウンロードしました",
+    "importDone": "インポートしました",
+    "importFailed": "バックアップを読み込めません",
+    "nameRequired": "プラン名を入力してください",
+    "shareSummaryLine": "{years}年試算（{mode}、インフレ{inf}%）：A {valA}（元本 {prinA}、収益 {gainA}）",
+    "shareCompareLine": "B {valB}（差額 {diff}）",
+    "pastTitle": "バージョン履歴",
+    "pastCurrent": "現在のバージョン",
+    "pastHint": "旧版は別のタブで開きます。自動更新はなく、設定は別に保存されます。現在の版には影響しません。HTML ファイルもダウンロードできます。",
+    "openPast": "開く",
+    "savePast": "ダウンロード",
+    "pastAll": "すべてのバージョンを表示",
+    "pastLoading": "読み込み中…",
+    "pastEmpty": "利用できる旧版はありません。",
+    "pastUnavailable": "接続を確認して履歴を開き直してください。",
+    "language": "言語",
+    "auto": "自動",
+    "help": "使い方",
+    "close": "閉じる",
+    "installApple": "Safari で「共有」→「ホーム画面に追加」→「追加」。",
+    "installAndroid": "Chrome で「⋮」をタップし、「インストール」または「ホーム画面に追加」を選んで画面の指示に従います。",
+    "download": "オフライン版 HTML を保存",
+    "browserUpdates": "ブラウザでは開くたびに更新を確認します。",
+    "updates": "インストール版は「更新を確認してインストール」を押したときだけ更新され、次回起動時に反映されます。",
+    "downloadHelp": "現在の版をオフライン用 HTML として保存します。インストール版は更新されません。更新後に再度ダウンロードしてください。",
+    "fixedVersion": "HTML ファイルはオンラインでも自動更新されません。新版を使うには再度ダウンロードしてください。",
+    "author": "TaiOne は「台湾」と響きが似ています。この小さなツールを気に入って、台湾のことも少し好きになってくれたらうれしいです。",
+    "feedback": "不具合報告・ご提案・リクエスト",
+    "checkUpdate": "更新を確認してインストール",
+    "checking": "確認中…",
+    "latest": "最新のバージョンです。",
+    "updated": "次回起動時に新しいバージョンが適用されます。",
+    "updateFailed": "更新できませんでした。接続を確認して再試行してください。"
+  },
+  "ko": {
+    "name": "한국어",
+    "appTitle": "복리 적립 계산기",
+    "pageTitle": "복리 적립 계산기 — Compound Lab",
+    "modeNominal": "명목 가치",
+    "modeReal": "실질 구매력",
+    "share": "공유",
+    "projectedValueA": "플랜 A 예상 자산",
+    "totalPrincipal": "총 투자 원금",
+    "totalGain": "복리 수익",
+    "planDiff": "B − A 차이",
+    "principalShort": "원금",
+    "gainShort": "수익",
+    "chartTitle": "자산 성장 그래프",
+    "chartHint": "그래프를 드래그해 연도별 확인",
+    "chartAria": "플랜 A, 원금, 플랜 B 비교 복리 그래프.",
+    "planA": "플랜 A",
+    "planB": "플랜 B",
+    "nominalRef": "명목 기준선",
+    "scheduleTitle": "연도별 내역",
+    "exportCsv": "CSV 내보내기",
+    "colYear": "연도",
+    "colPlanA": "플랜 A",
+    "colPlanB": "플랜 B",
+    "colDiff": "B − A",
+    "savedTitle": "저장된 시나리오 및 백업",
+    "snapshotPlaceholder": "시나리오 이름 (예: 은퇴 6.5%)",
+    "saveScenario": "저장",
+    "snapshotEmpty": "저장된 시나리오가 없습니다.",
+    "loadBtn": "불러오기",
+    "deleteBtn": "삭제",
+    "exportJson": "JSON 백업",
+    "importJson": "JSON 가져오기",
+    "presetRetirement": "은퇴 준비",
+    "presetHome": "내집 마련",
+    "presetInflation": "인플레이션",
+    "compareLabel": "B 비교",
+    "editingPlanB": "플랜 B 편집 중",
+    "copyAToB": "A에서 복사",
+    "principalLabel": "초기 투자금",
+    "monthlyLabel": "월 적립금",
+    "rateLabel": "연 수익률 (%)",
+    "yearsLabel": "투자 기간",
+    "yearsUnit": "년",
+    "yrShort": "년",
+    "yearLabel": "{n}년차",
+    "inflationLabel": "물가상승률 (%)",
+    "advancedSettings": "계산 가정 및 통화",
+    "currencyLabel": "통화",
+    "frequencyLabel": "복리 주기",
+    "freqMonthly": "매월",
+    "freqQuarterly": "분기",
+    "freqAnnual": "매년",
+    "timingLabel": "적립 시점",
+    "timingEnd": "월말",
+    "timingStart": "월초",
+    "formulaNote": "선택한 명목 연이율의 등가 월이율로 계산하며 실질 가치는 (1+물가상승률)^년수로 할인합니다. 세금·수수료 제외.",
+    "resetDefaults": "기본값 복원",
+    "helpIntro": "일시금+월 적립 복리 그래프, 인플레이션 조정, A/B 비교를 광고 없이 오프라인으로 제공합니다.",
+    "helpCalcTitle": "계산 방식",
+    "helpCalcBody": "명목 가치와 실질 구매력을 전환하고 그래프를 드래그해 연도별 금액을 확인하세요.",
+    "helpPrivacyTitle": "개인정보",
+    "helpPrivacyBody": "모든 기록은 기기에만 저장되며 JSON 파일로 백업할 수 있습니다.",
+    "moreApps": "TaiOne의 다른 앱 보기 ↗",
+    "undo": "실행 취소",
+    "unexpectedError": "오류가 발생했습니다. 새로고침해 주세요.",
+    "reload": "새로고침",
+    "altRealPrefix": "현재 구매력 기준: ",
+    "altNominalPrefix": "미래 명목 금액: ",
+    "copiedShare": "요약과 링크가 복사됨",
+    "sharedPlan": "공유 완료",
+    "copiedPlanA": "A를 B로 복사함",
+    "savedOk": "저장됨",
+    "loadedOk": "불러옴",
+    "deletedUndo": "삭제됨",
+    "resetDone": "초기화됨",
+    "restored": "복원됨",
+    "exportDone": "다운로드됨",
+    "importDone": "가져오기 완료",
+    "importFailed": "백업 파일을 읽을 수 없습니다",
+    "nameRequired": "이름을 입력하세요",
+    "shareSummaryLine": "{years}년 예상({mode}, 물가 {inf}%): A {valA} (원금 {prinA}, 수익 {gainA})",
+    "shareCompareLine": "B {valB} (차이 {diff})",
+    "pastTitle": "버전 기록",
+    "pastCurrent": "현재 버전",
+    "pastHint": "이전 버전은 새 탭에서 열리며 자동으로 업데이트되지 않습니다. 설정은 별도로 저장되며 현재 버전에는 영향을 주지 않습니다. HTML 파일도 받을 수 있습니다.",
+    "openPast": "열기",
+    "savePast": "다운로드",
+    "pastAll": "모든 버전 표시",
+    "pastLoading": "불러오는 중…",
+    "pastEmpty": "사용 가능한 이전 버전이 없습니다.",
+    "pastUnavailable": "인터넷 연결을 확인하고 버전 기록을 다시 여세요.",
+    "language": "언어",
+    "auto": "자동",
+    "help": "도움말",
+    "close": "닫기",
+    "installApple": "Safari에서 공유 → 홈 화면에 추가 → 추가를 탭하세요.",
+    "installAndroid": "Chrome에서 ⋮ 메뉴를 열고 설치 또는 홈 화면에 추가를 선택한 다음 화면 안내를 따르세요.",
+    "download": "오프라인 HTML 다운로드",
+    "browserUpdates": "브라우저에서는 열 때마다 업데이트를 확인합니다.",
+    "updates": "설치된 앱은 ‘업데이트 확인 및 설치’를 누를 때만 업데이트됩니다. 다음 실행부터 적용됩니다.",
+    "downloadHelp": "현재 버전을 오프라인 HTML로 저장합니다. 설치된 앱은 업데이트되지 않습니다. 업데이트 후 다시 다운로드하세요.",
+    "fixedVersion": "HTML 파일은 인터넷에 연결해도 자동으로 업데이트되지 않습니다. 새 버전은 다시 다운로드하세요.",
+    "author": "TaiOne은 대만의 영어 이름인 Taiwan과 발음이 비슷해요. 이 작은 도구들이 마음에 드셨다면 대만도 조금 더 좋아해 주시면 좋겠어요.",
+    "feedback": "문제 신고 / 제안 / 새 앱 요청",
+    "checkUpdate": "업데이트 확인 및 설치",
+    "checking": "확인 중…",
+    "latest": "최신 버전입니다.",
+    "updated": "새 버전은 다음에 열 때 적용됩니다.",
+    "updateFailed": "업데이트에 실패했습니다. 연결을 확인하고 다시 시도하세요."
+  },
+  "es": {
+    "name": "Español",
+    "appTitle": "Simulador de interés compuesto",
+    "pageTitle": "Simulador de interés compuesto — Compound Lab",
+    "modeNominal": "Nominal",
+    "modeReal": "Valor hoy",
+    "share": "Compartir",
+    "projectedValueA": "Valor estimado Plan A",
+    "totalPrincipal": "Total invertido",
+    "totalGain": "Crecimiento",
+    "planDiff": "Plan B − A",
+    "principalShort": "Capital",
+    "gainShort": "Intereses",
+    "chartTitle": "Curva de crecimiento",
+    "chartHint": "Arrastra el gráfico para ver años",
+    "chartAria": "Gráfico interactivo de interés compuesto comparando Plan A, capital y Plan B.",
+    "planA": "Plan A",
+    "planB": "Plan B",
+    "nominalRef": "Ref. nominal",
+    "scheduleTitle": "Detalle anual",
+    "exportCsv": "Exportar CSV",
+    "colYear": "Año",
+    "colPlanA": "Plan A",
+    "colPlanB": "Plan B",
+    "colDiff": "B − A",
+    "savedTitle": "Escenarios y respaldo",
+    "snapshotPlaceholder": "Nombre del escenario",
+    "saveScenario": "Guardar",
+    "snapshotEmpty": "Aún no hay escenarios guardados.",
+    "loadBtn": "Cargar",
+    "deleteBtn": "Borrar",
+    "exportJson": "Exportar JSON",
+    "importJson": "Importar JSON",
+    "presetRetirement": "Jubilación",
+    "presetHome": "Vivienda",
+    "presetInflation": "Inflación",
+    "compareLabel": "Comparar B",
+    "editingPlanB": "Editando Plan B",
+    "copyAToB": "Copiar de A",
+    "principalLabel": "Monto inicial",
+    "monthlyLabel": "Aporte mensual",
+    "rateLabel": "Tasa anual (%)",
+    "yearsLabel": "Plazo",
+    "yearsUnit": "años",
+    "yrShort": "a",
+    "yearLabel": "Año {n}",
+    "inflationLabel": "Inflación (%)",
+    "advancedSettings": "Supuestos y moneda",
+    "currencyLabel": "Moneda",
+    "frequencyLabel": "Capitalización",
+    "freqMonthly": "Mensual",
+    "freqQuarterly": "Trimestral",
+    "freqAnnual": "Anual",
+    "timingLabel": "Momento del aporte",
+    "timingEnd": "Fin de mes",
+    "timingStart": "Inicio de mes",
+    "formulaNote": "Usa capitalización mensual equivalente. El valor hoy descuenta (1 + inflación)^años. Sin impuestos ni comisiones.",
+    "resetDefaults": "Restablecer",
+    "helpIntro": "Simula inversión inicial y mensual con ajuste por inflación y comparación A/B, sin anuncios y sin conexión.",
+    "helpCalcTitle": "Cómo calcula",
+    "helpCalcBody": "Alterna entre valor nominal y valor hoy, y arrastra el gráfico para ver cada año.",
+    "helpPrivacyTitle": "Privacidad",
+    "helpPrivacyBody": "Todo se guarda solo en tu dispositivo con respaldo JSON.",
+    "moreApps": "Ver otras apps de TaiOne ↗",
+    "undo": "Deshacer",
+    "unexpectedError": "Ocurrió un error. Recarga la página.",
+    "reload": "Recargar",
+    "altRealPrefix": "Poder adquisitivo hoy: ",
+    "altNominalPrefix": "Valor nominal futuro: ",
+    "copiedShare": "Resumen y enlace copiados",
+    "sharedPlan": "Compartido",
+    "copiedPlanA": "Plan A copiado a B",
+    "savedOk": "Escenario guardado",
+    "loadedOk": "Escenario cargado",
+    "deletedUndo": "Escenario eliminado",
+    "resetDone": "Valores restablecidos",
+    "restored": "Restaurado",
+    "exportDone": "Archivo descargado",
+    "importDone": "Respaldo importado",
+    "importFailed": "No se pudo leer el archivo",
+    "nameRequired": "Escribe un nombre",
+    "shareSummaryLine": "Proyección {years} años ({mode}, {inf}% inflación): A {valA} (capital {prinA}, ganancia {gainA})",
+    "shareCompareLine": "B {valB} ({diff} vs A)",
+    "pastTitle": "Historial de versiones",
+    "pastCurrent": "Versión actual",
+    "pastHint": "Abre una versión fija en otra pestaña con ajustes independientes o descarga el archivo HTML. La versión actual no cambia.",
+    "openPast": "Abrir",
+    "savePast": "Descargar",
+    "pastAll": "Ver todas las versiones",
+    "pastLoading": "Cargando…",
+    "pastEmpty": "No hay versiones anteriores disponibles.",
+    "pastUnavailable": "Comprueba la conexión y vuelve a abrir el historial.",
+    "language": "Idioma",
+    "auto": "Automático",
+    "help": "Ayuda",
+    "close": "Cerrar",
+    "installApple": "En Safari, toca Compartir → Añadir a pantalla de inicio → Añadir.",
+    "installAndroid": "En Chrome, abre el menú ⋮, elige Instalar o Añadir a la pantalla de inicio y sigue las instrucciones.",
+    "download": "Descargar HTML sin conexión",
+    "browserUpdates": "El navegador busca actualizaciones al abrir la página.",
+    "updates": "Para actualizar la aplicación instalada, pulsa «Buscar e instalar actualizaciones». El cambio se aplicará al volver a abrirla.",
+    "downloadHelp": "Guarda la versión actual como HTML sin conexión. La descarga no actualiza la aplicación instalada. Vuelve a descargar el archivo tras actualizar.",
+    "fixedVersion": "El archivo HTML no se actualiza automáticamente, ni siquiera con conexión. Vuelve a descargarlo para obtener una versión nueva.",
+    "author": "TaiOne suena a Taiwán. Si te gustan estas pequeñas herramientas, espero que también le tomes un poco más de cariño a Taiwán.",
+    "feedback": "Reportar problema / sugerencia / idea",
+    "checkUpdate": "Buscar e instalar actualizaciones",
+    "checking": "Buscando…",
+    "latest": "Ya tienes la última versión.",
+    "updated": "La actualización se aplicará la próxima vez que abras la aplicación.",
+    "updateFailed": "No se pudo actualizar. Comprueba la conexión y vuelve a intentarlo."
+  },
+  "pt": {
+    "name": "Português",
+    "appTitle": "Simulador de juros compostos",
+    "pageTitle": "Simulador de juros compostos — Compound Lab",
+    "modeNominal": "Nominal",
+    "modeReal": "Valor hoje",
+    "share": "Compartilhar",
+    "projectedValueA": "Valor projetado Plano A",
+    "totalPrincipal": "Total investido",
+    "totalGain": "Rendimento",
+    "planDiff": "Plano B − A",
+    "principalShort": "Capital",
+    "gainShort": "Juros",
+    "chartTitle": "Curva de crescimento",
+    "chartHint": "Arraste o gráfico para ver os anos",
+    "chartAria": "Gráfico interativo de juros compostos comparando Plano A, capital e Plano B.",
+    "planA": "Plano A",
+    "planB": "Plano B",
+    "nominalRef": "Ref. nominal",
+    "scheduleTitle": "Detalhe anual",
+    "exportCsv": "Exportar CSV",
+    "colYear": "Ano",
+    "colPlanA": "Plano A",
+    "colPlanB": "Plano B",
+    "colDiff": "B − A",
+    "savedTitle": "Cenários e backup",
+    "snapshotPlaceholder": "Nome do cenário",
+    "saveScenario": "Salvar",
+    "snapshotEmpty": "Nenhum cenário salvo ainda.",
+    "loadBtn": "Carregar",
+    "deleteBtn": "Excluir",
+    "exportJson": "Exportar JSON",
+    "importJson": "Importar JSON",
+    "presetRetirement": "Aposentadoria",
+    "presetHome": "Imóvel",
+    "presetInflation": "Inflação",
+    "compareLabel": "Comparar B",
+    "editingPlanB": "Editando Plano B",
+    "copyAToB": "Copiar de A",
+    "principalLabel": "Valor inicial",
+    "monthlyLabel": "Aporte mensal",
+    "rateLabel": "Taxa anual (%)",
+    "yearsLabel": "Prazo",
+    "yearsUnit": "anos",
+    "yrShort": "a",
+    "yearLabel": "Ano {n}",
+    "inflationLabel": "Inflação (%)",
+    "advancedSettings": "Premissas e moeda",
+    "currencyLabel": "Moeda",
+    "frequencyLabel": "Capitalização",
+    "freqMonthly": "Mensal",
+    "freqQuarterly": "Trimestral",
+    "freqAnnual": "Anual",
+    "timingLabel": "Momento do aporte",
+    "timingEnd": "Fim do mês",
+    "timingStart": "Início do mês",
+    "formulaNote": "Usa taxa mensal equivalente. O valor hoje desconta (1 + inflação)^anos. Sem impostos ou taxas.",
+    "resetDefaults": "Restaurar",
+    "helpIntro": "Simule aportes iniciais e mensais com ajuste pela inflação e comparação A/B offline.",
+    "helpCalcTitle": "Como calcula",
+    "helpCalcBody": "Alterne entre nominal e valor hoje e arraste o gráfico para inspecionar cada ano.",
+    "helpPrivacyTitle": "Privacidade",
+    "helpPrivacyBody": "Os dados ficam apenas no dispositivo com backup em JSON.",
+    "moreApps": "Ver outros apps de TaiOne ↗",
+    "undo": "Desfazer",
+    "unexpectedError": "Ocorreu um erro. Recarregue a página.",
+    "reload": "Recarregar",
+    "altRealPrefix": "Poder de compra hoje: ",
+    "altNominalPrefix": "Valor nominal futuro: ",
+    "copiedShare": "Resumo e link copiados",
+    "sharedPlan": "Compartilhado",
+    "copiedPlanA": "Plano A copiado para B",
+    "savedOk": "Cenário salvo",
+    "loadedOk": "Cenário carregado",
+    "deletedUndo": "Cenário excluído",
+    "resetDone": "Padrões restaurados",
+    "restored": "Restaurado",
+    "exportDone": "Arquivo baixado",
+    "importDone": "Backup importado",
+    "importFailed": "Não foi possível ler o arquivo",
+    "nameRequired": "Digite um nome",
+    "shareSummaryLine": "Projeção {years} anos ({mode}, inflação {inf}%): A {valA} (capital {prinA}, juros {gainA})",
+    "shareCompareLine": "B {valB} ({diff} vs A)",
+    "pastTitle": "Histórico de versões",
+    "pastCurrent": "Versão atual",
+    "pastHint": "Abra uma versão fixa em outra aba com configurações separadas ou baixe o arquivo HTML. A versão atual não muda.",
+    "openPast": "Abrir",
+    "savePast": "Baixar",
+    "pastAll": "Ver todas as versões",
+    "pastLoading": "Carregando…",
+    "pastEmpty": "Não há versões anteriores disponíveis.",
+    "pastUnavailable": "Confira a conexão e abra o histórico novamente.",
+    "language": "Idioma",
+    "auto": "Automático",
+    "help": "Ajuda",
+    "close": "Fechar",
+    "installApple": "No Safari, toque em Compartilhar → Adicionar à Tela de Início → Adicionar.",
+    "installAndroid": "No Chrome, abra o menu ⋮, escolha Instalar ou Adicionar à tela inicial e siga as instruções.",
+    "download": "Baixar HTML para uso offline",
+    "browserUpdates": "O navegador procura atualizações ao abrir a página.",
+    "updates": "Para atualizar o aplicativo instalado, toque em “Verificar e instalar atualizações”. A nova versão será usada na próxima abertura.",
+    "downloadHelp": "Salva a versão atual como HTML offline. O download não atualiza o aplicativo instalado. Baixe o arquivo novamente após atualizar.",
+    "fixedVersion": "O arquivo HTML não se atualiza sozinho, mesmo com internet. Baixe-o novamente para obter uma versão mais recente.",
+    "author": "TaiOne soa como Taiwan. Se você gostar destas pequenas ferramentas, espero que goste um pouquinho mais de Taiwan também.",
+    "feedback": "Relatar problema / sugestão / ideia",
+    "checkUpdate": "Verificar e instalar atualizações",
+    "checking": "Verificando…",
+    "latest": "Você já tem a versão mais recente.",
+    "updated": "A nova versão será aplicada na próxima vez que abrir o app.",
+    "updateFailed": "Falha ao atualizar. Confira a conexão e tente novamente."
+  },
+  "fr": {
+    "name": "Français",
+    "appTitle": "Simulateur d'intérêts composés",
+    "pageTitle": "Simulateur d'intérêts composés — Compound Lab",
+    "modeNominal": "Nominal",
+    "modeReal": "Valeur réelle",
+    "share": "Partager",
+    "projectedValueA": "Valeur estimée Plan A",
+    "totalPrincipal": "Capital versé",
+    "totalGain": "Gains composés",
+    "planDiff": "Plan B − A",
+    "principalShort": "Capital",
+    "gainShort": "Gains",
+    "chartTitle": "Courbe de croissance",
+    "chartHint": "Glissez pour voir chaque année",
+    "chartAria": "Graphique interactif comparant Plan A, capital versé et Plan B.",
+    "planA": "Plan A",
+    "planB": "Plan B",
+    "nominalRef": "Réf. nominale",
+    "scheduleTitle": "Détail annuel",
+    "exportCsv": "Exporter CSV",
+    "colYear": "An",
+    "colPlanA": "Plan A",
+    "colPlanB": "Plan B",
+    "colDiff": "B − A",
+    "savedTitle": "Scénarios et sauvegarde",
+    "snapshotPlaceholder": "Nom du scénario",
+    "saveScenario": "Enregistrer",
+    "snapshotEmpty": "Aucun scénario enregistré.",
+    "loadBtn": "Charger",
+    "deleteBtn": "Supprimer",
+    "exportJson": "Exporter JSON",
+    "importJson": "Importer JSON",
+    "presetRetirement": "Retraite",
+    "presetHome": "Apport",
+    "presetInflation": "Inflation",
+    "compareLabel": "Comparer B",
+    "editingPlanB": "Édition du Plan B",
+    "copyAToB": "Copier A",
+    "principalLabel": "Capital initial",
+    "monthlyLabel": "Versement mensuel",
+    "rateLabel": "Taux annuel (%)",
+    "yearsLabel": "Horizon",
+    "yearsUnit": "ans",
+    "yrShort": "a",
+    "yearLabel": "Année {n}",
+    "inflationLabel": "Inflation (%)",
+    "advancedSettings": "Hypothèses et devise",
+    "currencyLabel": "Devise",
+    "frequencyLabel": "Capitalisation",
+    "freqMonthly": "Mensuelle",
+    "freqQuarterly": "Trimestrielle",
+    "freqAnnual": "Annuelle",
+    "timingLabel": "Date du versement",
+    "timingEnd": "Fin de mois",
+    "timingStart": "Début de mois",
+    "formulaNote": "Taux mensuel équivalent. La valeur réelle actualise par (1 + inflation)^ans. Hors impôts et frais.",
+    "resetDefaults": "Réinitialiser",
+    "helpIntro": "Comparez vos versements initiaux et mensuels avec ajustement d'inflation, hors ligne et sans pub.",
+    "helpCalcTitle": "Calcul",
+    "helpCalcBody": "Basculez entre nominal et réel et glissez sur le graphique.",
+    "helpPrivacyTitle": "Confidentialité",
+    "helpPrivacyBody": "Toutes les données restent locales avec sauvegarde JSON.",
+    "moreApps": "Découvrir les autres apps de TaiOne ↗",
+    "undo": "Annuler",
+    "unexpectedError": "Une erreur est survenue. Rechargez la page.",
+    "reload": "Recharger",
+    "altRealPrefix": "Pouvoir d'achat actuel : ",
+    "altNominalPrefix": "Valeur nominale future : ",
+    "copiedShare": "Résumé et lien copiés",
+    "sharedPlan": "Partagé",
+    "copiedPlanA": "Plan A copié vers B",
+    "savedOk": "Scénario enregistré",
+    "loadedOk": "Scénario chargé",
+    "deletedUndo": "Scénario supprimé",
+    "resetDone": "Valeurs réinitialisées",
+    "restored": "Restauré",
+    "exportDone": "Fichier téléchargé",
+    "importDone": "Sauvegarde importée",
+    "importFailed": "Lecture du fichier impossible",
+    "nameRequired": "Saisissez un nom",
+    "shareSummaryLine": "Projection {years} ans ({mode}, inflation {inf}%) : A {valA} (capital {prinA}, gains {gainA})",
+    "shareCompareLine": "B {valB} ({diff} vs A)",
+    "pastTitle": "Historique des versions",
+    "pastCurrent": "Version actuelle",
+    "pastHint": "Ouvrez une version fixe dans un nouvel onglet avec ses propres réglages ou téléchargez le fichier HTML. La version actuelle reste inchangée.",
+    "openPast": "Ouvrir",
+    "savePast": "Télécharger",
+    "pastAll": "Voir toutes les versions",
+    "pastLoading": "Chargement…",
+    "pastEmpty": "Aucune version antérieure disponible.",
+    "pastUnavailable": "Vérifiez votre connexion et rouvrez l’historique.",
+    "language": "Langue",
+    "auto": "Automatique",
+    "help": "Aide",
+    "close": "Fermer",
+    "installApple": "Dans Safari, touchez Partager → Sur l’écran d’accueil → Ajouter.",
+    "installAndroid": "Dans Chrome, ouvrez le menu ⋮, choisissez Installer ou Ajouter à l’écran d’accueil, puis suivez les instructions.",
+    "download": "Télécharger le fichier HTML hors ligne",
+    "browserUpdates": "Le navigateur recherche les mises à jour à chaque ouverture.",
+    "updates": "Pour mettre à jour l’application installée, choisissez « Rechercher et installer les mises à jour ». La mise à jour prendra effet à la prochaine ouverture.",
+    "downloadHelp": "Enregistre la version actuelle en HTML hors ligne sans mettre à jour l’application installée. Téléchargez à nouveau le fichier après la mise à jour.",
+    "fixedVersion": "Le fichier HTML ne se met jamais à jour automatiquement, même en ligne. Téléchargez-le à nouveau pour obtenir une version plus récente.",
+    "author": "TaiOne se prononce presque comme Taïwan. Si ces petits outils vous plaisent, j’espère qu’ils vous feront aimer Taïwan un peu plus.",
+    "feedback": "Signaler un bug / suggestion / idée",
+    "checkUpdate": "Rechercher et installer les mises à jour",
+    "checking": "Vérification…",
+    "latest": "La version est à jour.",
+    "updated": "La mise à jour s’appliquera à la prochaine ouverture.",
+    "updateFailed": "Échec de la mise à jour. Vérifiez la connexion et réessayez."
+  },
+  "de": {
+    "name": "Deutsch",
+    "appTitle": "Zinseszins-Rechner",
+    "pageTitle": "Zinseszins-Rechner — Compound Lab",
+    "modeNominal": "Nominal",
+    "modeReal": "Heutiger Wert",
+    "share": "Teilen",
+    "projectedValueA": "Endwert Plan A",
+    "totalPrincipal": "Eingezahlt",
+    "totalGain": "Wertzuwachs",
+    "planDiff": "Plan B − A",
+    "principalShort": "Einzahlung",
+    "gainShort": "Zinsen",
+    "chartTitle": "Wachstumsverlauf",
+    "chartHint": "Ziehen zum Prüfen der Jahre",
+    "chartAria": "Interaktives Zinseszins-Diagramm für Plan A, Einzahlung und Plan B.",
+    "planA": "Plan A",
+    "planB": "Plan B",
+    "nominalRef": "Nominal-Ref.",
+    "scheduleTitle": "Jahresübersicht",
+    "exportCsv": "CSV-Export",
+    "colYear": "Jahr",
+    "colPlanA": "Plan A",
+    "colPlanB": "Plan B",
+    "colDiff": "B − A",
+    "savedTitle": "Gespeicherte Szenarien",
+    "snapshotPlaceholder": "Szenarioname",
+    "saveScenario": "Speichern",
+    "snapshotEmpty": "Noch keine Szenarien gespeichert.",
+    "loadBtn": "Laden",
+    "deleteBtn": "Löschen",
+    "exportJson": "JSON sichern",
+    "importJson": "JSON laden",
+    "presetRetirement": "Rente",
+    "presetHome": "Eigenheim",
+    "presetInflation": "Inflation",
+    "compareLabel": "B vergleichen",
+    "editingPlanB": "Plan B bearbeiten",
+    "copyAToB": "Von A kopieren",
+    "principalLabel": "Startkapital",
+    "monthlyLabel": "Monatliche Sparrate",
+    "rateLabel": "Rendite p. a. (%)",
+    "yearsLabel": "Anlagedauer",
+    "yearsUnit": "J.",
+    "yrShort": "J",
+    "yearLabel": "Jahr {n}",
+    "inflationLabel": "Inflation (%)",
+    "advancedSettings": "Annahmen & Währung",
+    "currencyLabel": "Währung",
+    "frequencyLabel": "Verzinsung",
+    "freqMonthly": "Monatlich",
+    "freqQuarterly": "Vierteljährlich",
+    "freqAnnual": "Jährlich",
+    "timingLabel": "Zahlungszeitpunkt",
+    "timingEnd": "Monatsende",
+    "timingStart": "Monatsanfang",
+    "formulaNote": "Äquivalenter Monatszins. Realwert diskontiert mit (1 + Inflation)^Jahre. Ohne Steuern und Gebühren.",
+    "resetDefaults": "Zurücksetzen",
+    "helpIntro": "Einmal- und Sparplan-Zinseszins mit Kaufkraft-Bereinigung und A/B-Vergleich – werbefrei und offline.",
+    "helpCalcTitle": "Berechnung",
+    "helpCalcBody": "Zwischen nominalem und heutigem Wert wechseln und im Diagramm ziehen.",
+    "helpPrivacyTitle": "Datenschutz",
+    "helpPrivacyBody": "Alle Daten bleiben lokal mit JSON-Sicherung.",
+    "moreApps": "Weitere Apps von TaiOne ↗",
+    "undo": "Rückgängig",
+    "unexpectedError": "Ein Fehler ist aufgetreten. Bitte neu laden.",
+    "reload": "Neu laden",
+    "altRealPrefix": "Heutige Kaufkraft: ",
+    "altNominalPrefix": "Nominaler Endwert: ",
+    "copiedShare": "Zusammenfassung & Link kopiert",
+    "sharedPlan": "Geteilt",
+    "copiedPlanA": "Plan A nach B kopiert",
+    "savedOk": "Gespeichert",
+    "loadedOk": "Geladen",
+    "deletedUndo": "Gelöscht",
+    "resetDone": "Zurückgesetzt",
+    "restored": "Wiederhergestellt",
+    "exportDone": "Datei gespeichert",
+    "importDone": "Sicherung importiert",
+    "importFailed": "Datei nicht lesbar",
+    "nameRequired": "Bitte Namen eingeben",
+    "shareSummaryLine": "{years}-Jahres-Prognose ({mode}, {inf}% Inflation): A {valA} (Einz. {prinA}, Zinsen {gainA})",
+    "shareCompareLine": "B {valB} ({diff} ggü. A)",
+    "pastTitle": "Versionsverlauf",
+    "pastCurrent": "Aktuelle Version",
+    "pastHint": "Öffne eine feste Version mit eigenen Einstellungen in einem neuen Tab oder lade die HTML-Datei herunter. Die aktuelle Version bleibt unverändert.",
+    "openPast": "Öffnen",
+    "savePast": "Herunterladen",
+    "pastAll": "Alle Versionen anzeigen",
+    "pastLoading": "Wird geladen…",
+    "pastEmpty": "Keine älteren Versionen verfügbar.",
+    "pastUnavailable": "Prüfe die Internetverbindung und öffne den Versionsverlauf erneut.",
+    "language": "Sprache",
+    "auto": "Automatisch",
+    "help": "Hilfe",
+    "close": "Schließen",
+    "installApple": "In Safari auf Teilen → Zum Home-Bildschirm → Hinzufügen tippen.",
+    "installAndroid": "Öffne in Chrome das Menü ⋮, wähle „Installieren“ oder „Zum Startbildschirm hinzufügen“ und folge den Anweisungen.",
+    "download": "HTML für die Offline-Nutzung laden",
+    "browserUpdates": "Der Browser sucht bei jedem Öffnen nach Updates.",
+    "updates": "Zum Aktualisieren der installierten App „Updates suchen und installieren“ wählen. Die neue Version wird beim nächsten Öffnen aktiv.",
+    "downloadHelp": "Speichert die aktuelle Version als Offline-HTML. Die installierte App bleibt unverändert. Nach einem Update die Datei erneut herunterladen.",
+    "fixedVersion": "Die HTML-Datei wird auch mit Internetverbindung nicht automatisch aktualisiert. Lade sie für eine neuere Version erneut herunter.",
+    "author": "TaiOne klingt wie Taiwan. Wenn dir diese kleinen Helfer gefallen, hoffe ich, dass dir auch Taiwan ein wenig mehr ans Herz wächst.",
+    "feedback": "Problem melden / Vorschlag / Wunsch",
+    "checkUpdate": "Updates suchen und installieren",
+    "checking": "Suche läuft…",
+    "latest": "Die Version ist aktuell.",
+    "updated": "Das Update wird beim nächsten Öffnen wirksam.",
+    "updateFailed": "Update fehlgeschlagen. Prüfe die Verbindung und versuche es erneut."
+  },
+  "it": {
+    "name": "Italiano",
+    "appTitle": "Calcolatore interesse composto",
+    "pageTitle": "Calcolatore interesse composto — Compound Lab",
+    "modeNominal": "Nominale",
+    "modeReal": "Valore oggi",
+    "share": "Condividi",
+    "projectedValueA": "Valore stimato Piano A",
+    "totalPrincipal": "Capitale versato",
+    "totalGain": "Rendimento",
+    "planDiff": "Piano B − A",
+    "principalShort": "Capitale",
+    "gainShort": "Interessi",
+    "chartTitle": "Andamento crescita",
+    "chartHint": "Trascina il grafico per anno",
+    "chartAria": "Grafico interattivo interesse composto Piano A, capitale e Piano B.",
+    "planA": "Piano A",
+    "planB": "Piano B",
+    "nominalRef": "Rif. nominale",
+    "scheduleTitle": "Dettaglio annuale",
+    "exportCsv": "Esporta CSV",
+    "colYear": "Anno",
+    "colPlanA": "Piano A",
+    "colPlanB": "Piano B",
+    "colDiff": "B − A",
+    "savedTitle": "Scenari e backup",
+    "snapshotPlaceholder": "Nome scenario",
+    "saveScenario": "Salva",
+    "snapshotEmpty": "Nessuno scenario salvato.",
+    "loadBtn": "Carica",
+    "deleteBtn": "Elimina",
+    "exportJson": "Esporta JSON",
+    "importJson": "Importa JSON",
+    "presetRetirement": "Pensione",
+    "presetHome": "Casa",
+    "presetInflation": "Inflazione",
+    "compareLabel": "Confronta B",
+    "editingPlanB": "Modifica Piano B",
+    "copyAToB": "Copia da A",
+    "principalLabel": "Capitale iniziale",
+    "monthlyLabel": "Versamento mensile",
+    "rateLabel": "Rendimento annuo (%)",
+    "yearsLabel": "Durata",
+    "yearsUnit": "anni",
+    "yrShort": "a",
+    "yearLabel": "Anno {n}",
+    "inflationLabel": "Inflazione (%)",
+    "advancedSettings": "Ipotesi e valuta",
+    "currencyLabel": "Valuta",
+    "frequencyLabel": "Capitalizzazione",
+    "freqMonthly": "Mensile",
+    "freqQuarterly": "Trimestrale",
+    "freqAnnual": "Annuale",
+    "timingLabel": "Momento versamento",
+    "timingEnd": "Fine mese",
+    "timingStart": "Inizio mese",
+    "formulaNote": "Tasso mensile equivalente. Valore oggi scontato per (1 + inflazione)^anni. Escluse tasse e commissioni.",
+    "resetDefaults": "Ripristina",
+    "helpIntro": "Simula capitale iniziale e mensile con inflazione e confronto A/B offline.",
+    "helpCalcTitle": "Come calcola",
+    "helpCalcBody": "Alterna nominale e valore oggi; trascina il grafico per i dettagli annuali.",
+    "helpPrivacyTitle": "Privacy",
+    "helpPrivacyBody": "I dati restano sul dispositivo con backup JSON.",
+    "moreApps": "Altre app di TaiOne ↗",
+    "undo": "Annulla",
+    "unexpectedError": "Si è verificato un errore. Ricarica la pagina.",
+    "reload": "Ricarica",
+    "altRealPrefix": "Potere d'acquisto oggi: ",
+    "altNominalPrefix": "Valore nominale futuro: ",
+    "copiedShare": "Riepilogo e link copiati",
+    "sharedPlan": "Condiviso",
+    "copiedPlanA": "Piano A copiato in B",
+    "savedOk": "Salvato",
+    "loadedOk": "Caricato",
+    "deletedUndo": "Eliminato",
+    "resetDone": "Ripristinato",
+    "restored": "Ripristinato",
+    "exportDone": "File scaricato",
+    "importDone": "Backup importato",
+    "importFailed": "File non leggibile",
+    "nameRequired": "Inserisci un nome",
+    "shareSummaryLine": "Stima {years} anni ({mode}, inflazione {inf}%): A {valA} (cap. {prinA}, rend. {gainA})",
+    "shareCompareLine": "B {valB} ({diff} vs A)",
+    "pastTitle": "Cronologia versioni",
+    "pastCurrent": "Versione attuale",
+    "pastHint": "Apri una versione fissa in una nuova scheda con impostazioni separate o scarica il file HTML. La versione attuale non cambia.",
+    "openPast": "Apri",
+    "savePast": "Scarica",
+    "pastAll": "Mostra tutte le versioni",
+    "pastLoading": "Caricamento…",
+    "pastEmpty": "Nessuna versione precedente disponibile.",
+    "pastUnavailable": "Controlla la connessione e riapri la cronologia.",
+    "language": "Lingua",
+    "auto": "Automatica",
+    "help": "Guida",
+    "close": "Chiudi",
+    "installApple": "In Safari tocca Condividi → Aggiungi alla schermata Home → Aggiungi.",
+    "installAndroid": "In Chrome, apri il menu ⋮, scegli Installa o Aggiungi a schermata Home e segui le istruzioni.",
+    "download": "Scarica HTML per l’uso offline",
+    "browserUpdates": "Il browser cerca aggiornamenti a ogni apertura.",
+    "updates": "Per aggiornare l’app installata, seleziona «Cerca e installa aggiornamenti». La nuova versione sarà attiva alla prossima apertura.",
+    "downloadHelp": "Salva la versione attuale come HTML offline senza aggiornare l’app installata. Scarica di nuovo il file dopo l’aggiornamento.",
+    "fixedVersion": "Il file HTML non si aggiorna da solo, nemmeno online. Scaricalo di nuovo per ottenere una versione più recente.",
+    "author": "TaiOne suona come Taiwan. Se questi piccoli strumenti ti piacciono, spero che ti facciano amare un po’ di più anche Taiwan.",
+    "feedback": "Segnala problema / suggerimento / idea",
+    "checkUpdate": "Cerca e installa aggiornamenti",
+    "checking": "Verifica in corso…",
+    "latest": "Hai già la versione più recente.",
+    "updated": "L’aggiornamento sarà applicato alla prossima apertura.",
+    "updateFailed": "Aggiornamento non riuscito. Verifica la connessione e riprova."
+  },
+  "ru": {
+    "name": "Русский",
+    "appTitle": "Калькулятор сложного процента",
+    "pageTitle": "Калькулятор сложного процента — Compound Lab",
+    "modeNominal": "Номинал",
+    "modeReal": "Сегодня",
+    "share": "Поделиться",
+    "projectedValueA": "Прогноз плана A",
+    "totalPrincipal": "Вложено",
+    "totalGain": "Доход",
+    "planDiff": "План B − A",
+    "principalShort": "Вложения",
+    "gainShort": "Доход",
+    "chartTitle": "График роста",
+    "chartHint": "Проведите по графику по годам",
+    "chartAria": "Интерактивный график сложного процента для планов A и B.",
+    "planA": "План A",
+    "planB": "План B",
+    "nominalRef": "Номинал",
+    "scheduleTitle": "По годам",
+    "exportCsv": "Экспорт CSV",
+    "colYear": "Год",
+    "colPlanA": "План A",
+    "colPlanB": "План B",
+    "colDiff": "B − A",
+    "savedTitle": "Сценарии и резервная копия",
+    "snapshotPlaceholder": "Название сценария",
+    "saveScenario": "Сохранить",
+    "snapshotEmpty": "Сохранённых сценариев нет.",
+    "loadBtn": "Загрузить",
+    "deleteBtn": "Удалить",
+    "exportJson": "Экспорт JSON",
+    "importJson": "Импорт JSON",
+    "presetRetirement": "Пенсия",
+    "presetHome": "Жильё",
+    "presetInflation": "Инфляция",
+    "compareLabel": "Сравнить B",
+    "editingPlanB": "Изменение плана B",
+    "copyAToB": "Копия из A",
+    "principalLabel": "Начальная сумма",
+    "monthlyLabel": "Ежемесячный взнос",
+    "rateLabel": "Годовая ставка (%)",
+    "yearsLabel": "Срок",
+    "yearsUnit": "лет",
+    "yrShort": "г",
+    "yearLabel": "Год {n}",
+    "inflationLabel": "Инфляция (%)",
+    "advancedSettings": "Параметры и валюта",
+    "currencyLabel": "Валюта",
+    "frequencyLabel": "Капитализация",
+    "freqMonthly": "Ежемесячно",
+    "freqQuarterly": "Ежеквартально",
+    "freqAnnual": "Ежегодно",
+    "timingLabel": "Момент взноса",
+    "timingEnd": "Конец месяца",
+    "timingStart": "Начало месяца",
+    "formulaNote": "Эквивалентная месячная ставка. Реальная стоимость делится на (1 + инфляция)^лет. Без налогов и комиссий.",
+    "resetDefaults": "Сбросить",
+    "helpIntro": "Рассчитайте сложный процент с учётом инфляции и сравнением планов A/B офлайн и без рекламы.",
+    "helpCalcTitle": "Как считается",
+    "helpCalcBody": "Переключайте номинал и реальную стоимость, двигайте курсор по графику.",
+    "helpPrivacyTitle": "Приватность",
+    "helpPrivacyBody": "Все данные хранятся локально, доступен экспорт JSON.",
+    "moreApps": "Другие приложения TaiOne ↗",
+    "undo": "Отменить",
+    "unexpectedError": "Произошла ошибка. Обновите страницу.",
+    "reload": "Обновить",
+    "altRealPrefix": "Покупательная способность сегодня: ",
+    "altNominalPrefix": "Будущий номинал: ",
+    "copiedShare": "Сводка и ссылка скопированы",
+    "sharedPlan": "Отправлено",
+    "copiedPlanA": "План A скопирован в B",
+    "savedOk": "Сохранено",
+    "loadedOk": "Загружено",
+    "deletedUndo": "Удалено",
+    "resetDone": "Сброшено",
+    "restored": "Восстановлено",
+    "exportDone": "Файл скачан",
+    "importDone": "Импорт выполнен",
+    "importFailed": "Не удалось прочитать файл",
+    "nameRequired": "Введите название",
+    "shareSummaryLine": "{years} лет ({mode}, инфляция {inf}%): A {valA} (влож. {prinA}, доход {gainA})",
+    "shareCompareLine": "B {valB} ({diff} к A)",
+    "pastTitle": "История версий",
+    "pastCurrent": "Текущая версия",
+    "pastHint": "Откройте версию без автообновлений в новой вкладке с отдельными настройками или скачайте HTML-файл. Текущая версия не изменится.",
+    "openPast": "Открыть",
+    "savePast": "Скачать",
+    "pastAll": "Все версии",
+    "pastLoading": "Загрузка…",
+    "pastEmpty": "Нет доступных предыдущих версий.",
+    "pastUnavailable": "Проверьте подключение и снова откройте историю версий.",
+    "language": "Язык",
+    "auto": "Автоматически",
+    "help": "Справка",
+    "close": "Закрыть",
+    "installApple": "В Safari нажмите «Поделиться» → «На экран Домой» → «Добавить».",
+    "installAndroid": "В Chrome откройте меню ⋮, выберите «Установить» или «Добавить на главный экран» и следуйте инструкциям.",
+    "download": "Скачать HTML для работы офлайн",
+    "browserUpdates": "При каждом открытии браузер проверяет обновления.",
+    "updates": "Чтобы обновить установленное приложение, нажмите «Проверить и установить обновления». Новая версия откроется при следующем запуске.",
+    "downloadHelp": "Сохраните текущую версию в автономный HTML-файл. Скачивание не обновляет установленное приложение. После обновления скачайте файл снова.",
+    "fixedVersion": "HTML-файл не обновляется автоматически даже при подключении к интернету. Чтобы получить новую версию, скачайте файл ещё раз.",
+    "author": "TaiOne созвучно слову «Тайвань». Надеюсь, если вам понравятся эти маленькие инструменты, Тайвань тоже станет вам чуточку ближе.",
+    "feedback": "Сообщить о проблеме / идея / пожелание",
+    "checkUpdate": "Проверить и установить обновления",
+    "checking": "Проверка…",
+    "latest": "У вас последняя версия.",
+    "updated": "Новая версия будет доступна при следующем запуске.",
+    "updateFailed": "Не удалось обновить. Проверьте подключение и повторите попытку."
+  },
+  "tr": {
+    "name": "Türkçe",
+    "appTitle": "Bileşik faiz hesaplayıcı",
+    "pageTitle": "Bileşik faiz hesaplayıcı — Compound Lab",
+    "modeNominal": "Nominal",
+    "modeReal": "Bugünkü değer",
+    "share": "Paylaş",
+    "projectedValueA": "Plan A tahmini değer",
+    "totalPrincipal": "Toplam yatırım",
+    "totalGain": "Bileşik getiri",
+    "planDiff": "Plan B − A",
+    "principalShort": "Anapara",
+    "gainShort": "Getiri",
+    "chartTitle": "Büyüme eğrisi",
+    "chartHint": "Yılları görmek için sürükleyin",
+    "chartAria": "Plan A, anapara ve Plan B bileşik faiz grafiği.",
+    "planA": "Plan A",
+    "planB": "Plan B",
+    "nominalRef": "Nominal ref.",
+    "scheduleTitle": "Yıllık tablo",
+    "exportCsv": "CSV indir",
+    "colYear": "Yıl",
+    "colPlanA": "Plan A",
+    "colPlanB": "Plan B",
+    "colDiff": "B − A",
+    "savedTitle": "Kayıtlı senaryolar ve yedek",
+    "snapshotPlaceholder": "Senaryo adı",
+    "saveScenario": "Kaydet",
+    "snapshotEmpty": "Henüz kayıtlı senaryo yok.",
+    "loadBtn": "Yükle",
+    "deleteBtn": "Sil",
+    "exportJson": "JSON yedekle",
+    "importJson": "JSON içe aktar",
+    "presetRetirement": "Emeklilik",
+    "presetHome": "Ev peşinatı",
+    "presetInflation": "Enflasyon",
+    "compareLabel": "B ile kıyasla",
+    "editingPlanB": "Plan B düzenleniyor",
+    "copyAToB": "A'dan kopyala",
+    "principalLabel": "Başlangıç tutarı",
+    "monthlyLabel": "Aylık katkı",
+    "rateLabel": "Yıllık getiri (%)",
+    "yearsLabel": "Süre",
+    "yearsUnit": "yıl",
+    "yrShort": "y",
+    "yearLabel": "Yıl {n}",
+    "inflationLabel": "Enflasyon (%)",
+    "advancedSettings": "Varsayımlar ve para birimi",
+    "currencyLabel": "Para birimi",
+    "frequencyLabel": "Bileşik sıklığı",
+    "freqMonthly": "Aylık",
+    "freqQuarterly": "Üç aylık",
+    "freqAnnual": "Yıllık",
+    "timingLabel": "Katkı zamanı",
+    "timingEnd": "Ay sonu",
+    "timingStart": "Ay başı",
+    "formulaNote": "Eşdeğer aylık oran kullanılır. Bugünkü değer (1+enflasyon)^yıl ile indirgenir. Vergi ve ücretler hariçtir.",
+    "resetDefaults": "Sıfırla",
+    "helpIntro": "Enflasyon düzeltmeli ve A/B karşılaştırmalı bileşik getiri grafiği; reklamsız ve çevrimdışı.",
+    "helpCalcTitle": "Nasıl hesaplanır",
+    "helpCalcBody": "Nominal ve bugünkü değer arasında geçiş yapın, yılları görmek için grafiği sürükleyin.",
+    "helpPrivacyTitle": "Gizlilik",
+    "helpPrivacyBody": "Tüm veriler yalnızca cihazınızda kalır; JSON yedekleme desteklenir.",
+    "moreApps": "TaiOne'un diğer uygulamaları ↗",
+    "undo": "Geri al",
+    "unexpectedError": "Bir hata oluştu. Sayfayı yenileyin.",
+    "reload": "Yenile",
+    "altRealPrefix": "Bugünkü alım gücü: ",
+    "altNominalPrefix": "Gelecek nominal değer: ",
+    "copiedShare": "Özet ve bağlantı kopyalandı",
+    "sharedPlan": "Paylaşıldı",
+    "copiedPlanA": "Plan A, B'ye kopyalandı",
+    "savedOk": "Kaydedildi",
+    "loadedOk": "Yüklendi",
+    "deletedUndo": "Silindi",
+    "resetDone": "Sıfırlandı",
+    "restored": "Geri alındı",
+    "exportDone": "Dosya indirildi",
+    "importDone": "Yedek içe aktarıldı",
+    "importFailed": "Dosya okunamadı",
+    "nameRequired": "Önce bir ad girin",
+    "shareSummaryLine": "{years} yıl ({mode}, %{inf} enflasyon): A {valA} (anapara {prinA}, getiri {gainA})",
+    "shareCompareLine": "B {valB} ({diff} fark)",
+    "pastTitle": "Sürüm geçmişi",
+    "pastCurrent": "Geçerli sürüm",
+    "pastHint": "Ayarları ayrı tutulan sabit bir sürümü yeni sekmede açın veya HTML dosyasını indirin. Geçerli sürüm değişmez.",
+    "openPast": "Aç",
+    "savePast": "İndir",
+    "pastAll": "Tüm sürümleri göster",
+    "pastLoading": "Yükleniyor…",
+    "pastEmpty": "Önceki sürüm yok.",
+    "pastUnavailable": "Bağlantıyı kontrol edip sürüm geçmişini yeniden açın.",
+    "language": "Dil",
+    "auto": "Otomatik",
+    "help": "Yardım",
+    "close": "Kapat",
+    "installApple": "Safari’de Paylaş → Ana Ekrana Ekle → Ekle seçeneklerine dokunun.",
+    "installAndroid": "Chrome’da ⋮ menüsünü açın, Yükle veya Ana ekrana ekle seçeneğine dokunun ve talimatları izleyin.",
+    "download": "Çevrimdışı HTML dosyasını indir",
+    "browserUpdates": "Tarayıcı her açılışta güncellemeleri denetler.",
+    "updates": "Yüklü uygulamayı güncellemek için “Güncellemeleri denetle ve yükle” seçeneğine dokunun. Yeni sürüm bir sonraki açılışta etkinleşir.",
+    "downloadHelp": "Geçerli sürümü çevrimdışı HTML olarak kaydeder. Yüklü uygulama güncellenmez. Güncellemeden sonra dosyayı yeniden indirin.",
+    "fixedVersion": "HTML dosyası internete bağlıyken bile otomatik olarak güncellenmez. Yeni sürüm için dosyayı yeniden indirin.",
+    "author": "TaiOne, Tayvan gibi okunuyor. Umarım bu küçük araçları beğenir ve Tayvan’ı da biraz daha seversiniz.",
+    "feedback": "Sorun bildir / öneri / yeni uygulama isteği",
+    "checkUpdate": "Güncellemeleri denetle ve yükle",
+    "checking": "Kontrol ediliyor…",
+    "latest": "Sürüm güncel.",
+    "updated": "Güncelleme bir sonraki açılışta uygulanacak.",
+    "updateFailed": "Güncelleme başarısız. Bağlantıyı kontrol edip tekrar deneyin."
+  },
+  "ar": {
+    "name": "العربية",
+    "appTitle": "حاسبة الفائدة المركبة",
+    "pageTitle": "حاسبة الفائدة المركبة — Compound Lab",
+    "modeNominal": "اسمي",
+    "modeReal": "القيمة اليوم",
+    "share": "مشاركة",
+    "projectedValueA": "القيمة المتوقعة للخطة A",
+    "totalPrincipal": "إجمالي المستثمر",
+    "totalGain": "العائد المركب",
+    "planDiff": "B − A",
+    "principalShort": "رأس المال",
+    "gainShort": "الأرباح",
+    "chartTitle": "منحنى النمو",
+    "chartHint": "اسحب على المخطط لعرض السنوات",
+    "chartAria": "مخطط تفاعلي للفائدة المركبة يقارن الخطة A ورأس المال والخطة B.",
+    "planA": "الخطة A",
+    "planB": "الخطة B",
+    "nominalRef": "مرجع اسمي",
+    "scheduleTitle": "التفصيل السنوي",
+    "exportCsv": "تصدير CSV",
+    "colYear": "السنة",
+    "colPlanA": "الخطة A",
+    "colPlanB": "الخطة B",
+    "colDiff": "B − A",
+    "savedTitle": "السيناريوهات والنسخ الاحتياطي",
+    "snapshotPlaceholder": "اسم السيناريو",
+    "saveScenario": "حفظ",
+    "snapshotEmpty": "لا توجد سيناريوهات محفوظة.",
+    "loadBtn": "تحميل",
+    "deleteBtn": "حذف",
+    "exportJson": "تصدير JSON",
+    "importJson": "استيراد JSON",
+    "presetRetirement": "التقاعد",
+    "presetHome": "دفعة منزل",
+    "presetInflation": "التضخم",
+    "compareLabel": "مقارنة B",
+    "editingPlanB": "تعديل الخطة B",
+    "copyAToB": "نسخ من A",
+    "principalLabel": "المبلغ الابتدائي",
+    "monthlyLabel": "المساهمة الشهرية",
+    "rateLabel": "العائد السنوي (%)",
+    "yearsLabel": "المدة",
+    "yearsUnit": "سنة",
+    "yrShort": "س",
+    "yearLabel": "السنة {n}",
+    "inflationLabel": "التضخم (%)",
+    "advancedSettings": "الافتراضات والعملة",
+    "currencyLabel": "العملة",
+    "frequencyLabel": "دورية التراكم",
+    "freqMonthly": "شهري",
+    "freqQuarterly": "ربع سنوي",
+    "freqAnnual": "سنوي",
+    "timingLabel": "توقيت المساهمة",
+    "timingEnd": "نهاية الشهر",
+    "timingStart": "بداية الشهر",
+    "formulaNote": "تستخدم معدلًا شهريًا مكافئًا. القيمة اليوم تُخصم بنسبة (1+التضخم)^السنوات. لا تشمل الضرائب أو الرسوم.",
+    "resetDefaults": "إعادة تعيين",
+    "helpIntro": "خطط للاستثمار مع تعديل التضخم ومقارنة A/B دون إعلانات ودون اتصال.",
+    "helpCalcTitle": "طريقة الحساب",
+    "helpCalcBody": "بدّل بين القيمة الاسمية والقيمة اليوم واسحب المخطط لرؤية كل سنة.",
+    "helpPrivacyTitle": "الخصوصية",
+    "helpPrivacyBody": "تبقى جميع البيانات على جهازك مع نسخ احتياطي JSON.",
+    "moreApps": "تطبيقات TaiOne الأخرى ↗",
+    "undo": "تراجع",
+    "unexpectedError": "حدث خطأ. أعد تحميل الصفحة.",
+    "reload": "إعادة تحميل",
+    "altRealPrefix": "القوة الشرائية اليوم: ",
+    "altNominalPrefix": "القيمة الاسمية المستقبلية: ",
+    "copiedShare": "تم نسخ الملخص والرابط",
+    "sharedPlan": "تمت المشاركة",
+    "copiedPlanA": "تم نسخ A إلى B",
+    "savedOk": "تم الحفظ",
+    "loadedOk": "تم التحميل",
+    "deletedUndo": "تم الحذف",
+    "resetDone": "تمت إعادة التعيين",
+    "restored": "تمت الاستعادة",
+    "exportDone": "تم التنزيل",
+    "importDone": "تم الاستيراد",
+    "importFailed": "تعذر قراءة الملف",
+    "nameRequired": "أدخل اسمًا أولًا",
+    "shareSummaryLine": "توقع {years} سنة ({mode}، تضخم {inf}%): A {valA} (الأصل {prinA}، الربح {gainA})",
+    "shareCompareLine": "B {valB} (الفرق {diff})",
+    "pastTitle": "سجل الإصدارات",
+    "pastCurrent": "الإصدار الحالي",
+    "pastHint": "افتح إصدارًا ثابتًا بإعدادات مستقلة في علامة تبويب جديدة أو نزّل ملف HTML. لن يتغير الإصدار الحالي.",
+    "openPast": "فتح",
+    "savePast": "تنزيل",
+    "pastAll": "عرض كل الإصدارات",
+    "pastLoading": "جارٍ التحميل…",
+    "pastEmpty": "لا توجد إصدارات سابقة متاحة.",
+    "pastUnavailable": "تحقق من الاتصال بالإنترنت وافتح سجل الإصدارات مجددًا.",
+    "language": "اللغة",
+    "auto": "تلقائي",
+    "help": "المساعدة",
+    "close": "إغلاق",
+    "installApple": "في Safari اختر مشاركة ← إضافة إلى الشاشة الرئيسية ← إضافة.",
+    "installAndroid": "في Chrome، افتح قائمة ⋮ واختر «تثبيت» أو «إضافة إلى الشاشة الرئيسية»، ثم اتبع التعليمات.",
+    "download": "تنزيل ملف HTML للعمل دون اتصال",
+    "browserUpdates": "يتحقق المتصفح من التحديثات عند كل فتح.",
+    "updates": "لتحديث التطبيق المثبّت، اختر «التحقق من التحديثات وتثبيتها». يسري التحديث عند فتح التطبيق مجددًا.",
+    "downloadHelp": "احفظ الإصدار الحالي كملف HTML للاستخدام دون اتصال. لا يؤدي التنزيل إلى تحديث التطبيق المثبّت. نزّل الملف مجددًا بعد التحديث.",
+    "fixedVersion": "لا يتحدّث ملف HTML تلقائيًا حتى عند الاتصال بالإنترنت. نزّله مرة أخرى للحصول على إصدار أحدث.",
+    "author": "يُشبه نطق TaiOne اسم تايوان. إذا أعجبتك هذه الأدوات الصغيرة، فأتمنى أن تحبّ تايوان أكثر قليلًا أيضًا.",
+    "feedback": "الإبلاغ عن مشكلة / اقتراح / أمنية",
+    "checkUpdate": "التحقق من التحديثات وتثبيتها",
+    "checking": "جارٍ التحقّق…",
+    "latest": "لديك أحدث إصدار.",
+    "updated": "سيُطبَّق التحديث عند فتح التطبيق في المرة القادمة.",
+    "updateFailed": "تعذّر التحديث. تحقّق من الاتصال وحاول مجددًا."
+  },
+  "hi": {
+    "name": "हिन्दी",
+    "appTitle": "चक्रवृद्धि ब्याज चार्ट",
+    "pageTitle": "चक्रवृद्धि ब्याज चार्ट — Compound Lab",
+    "modeNominal": "अंकित मूल्य",
+    "modeReal": "आज का मूल्य",
+    "share": "साझा करें",
+    "projectedValueA": "योजना A अनुमानित मूल्य",
+    "totalPrincipal": "कुल निवेश",
+    "totalGain": "चक्रवृद्धि लाभ",
+    "planDiff": "B − A",
+    "principalShort": "मूलधन",
+    "gainShort": "लाभ",
+    "chartTitle": "वृद्धि चार्ट",
+    "chartHint": "साल देखने के लिए खींचें",
+    "chartAria": "योजना A, मूलधन और योजना B की तुलना करने वाला चार्ट।",
+    "planA": "योजना A",
+    "planB": "योजना B",
+    "nominalRef": "अंकित संदर्भ",
+    "scheduleTitle": "वार्षिक विवरण",
+    "exportCsv": "CSV निर्यात",
+    "colYear": "वर्ष",
+    "colPlanA": "योजना A",
+    "colPlanB": "योजना B",
+    "colDiff": "B − A",
+    "savedTitle": "सहेजे गए परिदृश्य व बैकअप",
+    "snapshotPlaceholder": "परिदृश्य का नाम",
+    "saveScenario": "सहेजें",
+    "snapshotEmpty": "अभी कोई परिदृश्य सहेजा नहीं गया।",
+    "loadBtn": "लोड",
+    "deleteBtn": "हटाएँ",
+    "exportJson": "JSON बैकअप",
+    "importJson": "JSON आयात",
+    "presetRetirement": "सेवानिवृत्ति",
+    "presetHome": "घर",
+    "presetInflation": "महँगाई",
+    "compareLabel": "B तुलना",
+    "editingPlanB": "योजना B संपादन",
+    "copyAToB": "A से कॉपी",
+    "principalLabel": "प्रारंभिक राशि",
+    "monthlyLabel": "मासिक निवेश",
+    "rateLabel": "वार्षिक दर (%)",
+    "yearsLabel": "अवधि",
+    "yearsUnit": "वर्ष",
+    "yrShort": "व",
+    "yearLabel": "वर्ष {n}",
+    "inflationLabel": "महँगाई दर (%)",
+    "advancedSettings": "मान्यताएँ व मुद्रा",
+    "currencyLabel": "मुद्रा",
+    "frequencyLabel": "चक्रवृद्धि आवृत्ति",
+    "freqMonthly": "मासिक",
+    "freqQuarterly": "त्रैमासिक",
+    "freqAnnual": "वार्षिक",
+    "timingLabel": "निवेश समय",
+    "timingEnd": "माह के अंत में",
+    "timingStart": "माह की शुरुआत",
+    "formulaNote": "समतुल्य मासिक दर का उपयोग। आज का मूल्य (1+महँगाई)^वर्ष से घटाया जाता है। कर व शुल्क शामिल नहीं।",
+    "resetDefaults": "रीसेट",
+    "helpIntro": "बिना विज्ञापन और ऑफ़लाइन महँगाई समायोजन व A/B तुलना के साथ निवेश वृद्धि देखें।",
+    "helpCalcTitle": "गणना विधि",
+    "helpCalcBody": "अंकित व आज के मूल्य में बदलें और चार्ट खींचकर प्रत्येक वर्ष देखें।",
+    "helpPrivacyTitle": "गोपनीयता",
+    "helpPrivacyBody": "सभी डेटा आपके डिवाइस पर रहता है; JSON बैकअप उपलब्ध है।",
+    "moreApps": "TaiOne के अन्य ऐप देखें ↗",
+    "undo": "पूर्ववत",
+    "unexpectedError": "कोई त्रुटि हुई। पृष्ठ पुनः लोड करें।",
+    "reload": "पुनः लोड",
+    "altRealPrefix": "आज की क्रय शक्ति: ",
+    "altNominalPrefix": "भविष्य का अंकित मूल्य: ",
+    "copiedShare": "सारांश व लिंक कॉपी हुआ",
+    "sharedPlan": "साझा किया गया",
+    "copiedPlanA": "A को B में कॉपी किया",
+    "savedOk": "सहेजा गया",
+    "loadedOk": "लोड हुआ",
+    "deletedUndo": "हटाया गया",
+    "resetDone": "रीसेट हुआ",
+    "restored": "बहाल हुआ",
+    "exportDone": "फ़ाइल डाउनलोड हुई",
+    "importDone": "बैकअप आयात हुआ",
+    "importFailed": "फ़ाइल पढ़ी नहीं जा सकी",
+    "nameRequired": "पहले नाम लिखें",
+    "shareSummaryLine": "{years} वर्ष ({mode}, महँगाई {inf}%): A {valA} (मूलधन {prinA}, लाभ {gainA})",
+    "shareCompareLine": "B {valB} (अंतर {diff})",
+    "pastTitle": "संस्करण इतिहास",
+    "pastCurrent": "मौजूदा संस्करण",
+    "pastHint": "अलग सेटिंग वाला पुराना संस्करण नए टैब में खोलें या HTML फ़ाइल डाउनलोड करें। यह अपने आप अपडेट नहीं होगा और मौजूदा संस्करण नहीं बदलेगा।",
+    "openPast": "खोलें",
+    "savePast": "डाउनलोड करें",
+    "pastAll": "सभी संस्करण दिखाएँ",
+    "pastLoading": "लोड हो रहा है…",
+    "pastEmpty": "कोई पुराना संस्करण उपलब्ध नहीं है।",
+    "pastUnavailable": "इंटरनेट कनेक्शन जाँचें और इतिहास फिर से खोलें।",
+    "language": "भाषा",
+    "auto": "स्वचालित",
+    "help": "सहायता",
+    "close": "बंद करें",
+    "installApple": "Safari में शेयर करें → होम स्क्रीन पर जोड़ें → जोड़ें पर टैप करें।",
+    "installAndroid": "Chrome में ⋮ मेन्यू खोलें, इंस्टॉल करें या होम स्क्रीन पर जोड़ें चुनें और निर्देशों का पालन करें।",
+    "download": "ऑफ़लाइन इस्तेमाल के लिए HTML डाउनलोड करें",
+    "browserUpdates": "ब्राउज़र हर बार खोलने पर अपडेट जाँचता है।",
+    "updates": "इंस्टॉल किए गए ऐप को अपडेट करने के लिए “अपडेट देखें और इंस्टॉल करें” चुनें। अगली बार खोलने पर नया संस्करण चलेगा।",
+    "downloadHelp": "मौजूदा संस्करण को ऑफ़लाइन HTML फ़ाइल में सहेजें। डाउनलोड से इंस्टॉल किया गया ऐप अपडेट नहीं होगा। अपडेट के बाद फ़ाइल फिर डाउनलोड करें।",
+    "fixedVersion": "इंटरनेट से जुड़े होने पर भी HTML फ़ाइल अपने आप अपडेट नहीं होती। नए संस्करण के लिए इसे दोबारा डाउनलोड करें।",
+    "author": "TaiOne सुनने में ताइवान जैसा लगता है। उम्मीद है कि अगर आपको ये छोटे-छोटे टूल पसंद आएँ, तो ताइवान भी थोड़ा और प्यारा लगेगा।",
+    "feedback": "समस्या रिपोर्ट / सुझाव / नए ऐप का अनुरोध",
+    "checkUpdate": "अपडेट देखें और इंस्टॉल करें",
+    "checking": "जाँच जारी है…",
+    "latest": "आपके पास नवीनतम संस्करण है।",
+    "updated": "अगली बार ऐप खोलने पर नया संस्करण लागू होगा।",
+    "updateFailed": "अपडेट नहीं हुआ। कनेक्शन जाँचकर फिर प्रयास करें।"
+  },
+  "bn": {
+    "name": "বাংলা",
+    "appTitle": "চক্রবৃদ্ধি সুদের চার্ট",
+    "pageTitle": "চক্রবৃদ্ধি সুদের চার্ট — Compound Lab",
+    "modeNominal": "নামমাত্র",
+    "modeReal": "আজকের মূল্য",
+    "share": "শেয়ার",
+    "projectedValueA": "প্ল্যান A সম্ভাব্য মূল্য",
+    "totalPrincipal": "মোট বিনিয়োগ",
+    "totalGain": "চক্রবৃদ্ধি লাভ",
+    "planDiff": "B − A",
+    "principalShort": "মূলধন",
+    "gainShort": "লাভ",
+    "chartTitle": "বৃদ্ধির চার্ট",
+    "chartHint": "বছর দেখতে টানুন",
+    "chartAria": "প্ল্যান A, মূলধন ও প্ল্যান B তুলনার চার্ট।",
+    "planA": "প্ল্যান A",
+    "planB": "প্ল্যান B",
+    "nominalRef": "নামমাত্র সূত্র",
+    "scheduleTitle": "বার্ষিক বিবরণ",
+    "exportCsv": "CSV রপ্তানি",
+    "colYear": "বছর",
+    "colPlanA": "প্ল্যান A",
+    "colPlanB": "প্ল্যান B",
+    "colDiff": "B − A",
+    "savedTitle": "সংরক্ষিত পরিকল্পনা ও ব্যাকআপ",
+    "snapshotPlaceholder": "পরিকল্পনার নাম",
+    "saveScenario": "সংরক্ষণ",
+    "snapshotEmpty": "কোনো সংরক্ষিত পরিকল্পনা নেই।",
+    "loadBtn": "লোড",
+    "deleteBtn": "মুছুন",
+    "exportJson": "JSON ব্যাকআপ",
+    "importJson": "JSON আমদানি",
+    "presetRetirement": "অবসর",
+    "presetHome": "বাড়ি",
+    "presetInflation": "মুদ্রাস্ফীতি",
+    "compareLabel": "B তুলনা",
+    "editingPlanB": "প্ল্যান B সম্পাদনা",
+    "copyAToB": "A থেকে কপি",
+    "principalLabel": "শুরুর মূলধন",
+    "monthlyLabel": "মাসিক জমা",
+    "rateLabel": "বার্ষিক হার (%)",
+    "yearsLabel": "সময়কাল",
+    "yearsUnit": "বছর",
+    "yrShort": "ব",
+    "yearLabel": "বছর {n}",
+    "inflationLabel": "মুদ্রাস্ফীতি (%)",
+    "advancedSettings": "অনুমান ও মুদ্রা",
+    "currencyLabel": "মুদ্রা",
+    "frequencyLabel": "চক্রবৃদ্ধি হার",
+    "freqMonthly": "মাসিক",
+    "freqQuarterly": "ত্রৈমাসিক",
+    "freqAnnual": "বার্ষিক",
+    "timingLabel": "জমার সময়",
+    "timingEnd": "মাসের শেষে",
+    "timingStart": "মাসের শুরুতে",
+    "formulaNote": "সমতুল্য মাসিক হার ব্যবহৃত। আজকের মূল্য (1+মুদ্রাস্ফীতি)^বছর দ্বারা ভাগ। কর ও ফি বাদে।",
+    "resetDefaults": "রিসেট",
+    "helpIntro": "বিজ্ঞাপন ছাড়াই অফলাইনে মুদ্রাস্ফীতি সমন্বয় ও A/B তুলনাসহ চক্রবৃদ্ধি চার্ট।",
+    "helpCalcTitle": "হিসাবের পদ্ধতি",
+    "helpCalcBody": "নামমাত্র ও আজকের মূল্যের মধ্যে পরিবর্তন করুন এবং চার্ট টেনে দেখুন।",
+    "helpPrivacyTitle": "গোপনীয়তা",
+    "helpPrivacyBody": "সব তথ্য আপনার ডিভাইসে থাকে; JSON ব্যাকআপ উপলব্ধ।",
+    "moreApps": "TaiOne-এর অন্যান্য অ্যাপ ↗",
+    "undo": "পূর্বাবস্থায়",
+    "unexpectedError": "একটি ত্রুটি ঘটেছে। রিলোড করুন।",
+    "reload": "রিলোড",
+    "altRealPrefix": "আজকের ক্রয়ক্ষমতা: ",
+    "altNominalPrefix": "ভবিষ্যৎ নামমাত্র মূল্য: ",
+    "copiedShare": "সারসংক্ষেপ ও লিঙ্ক কপি হয়েছে",
+    "sharedPlan": "শেয়ার করা হয়েছে",
+    "copiedPlanA": "A থেকে B-তে কপি হয়েছে",
+    "savedOk": "সংরক্ষিত হয়েছে",
+    "loadedOk": "লোড হয়েছে",
+    "deletedUndo": "মুছে ফেলা হয়েছে",
+    "resetDone": "রিসেট হয়েছে",
+    "restored": "পুনরুদ্ধার হয়েছে",
+    "exportDone": "ফাইল ডাউনলোড হয়েছে",
+    "importDone": "ব্যাকআপ আমদানি হয়েছে",
+    "importFailed": "ফাইল পড়া যায়নি",
+    "nameRequired": "আগে একটি নাম লিখুন",
+    "shareSummaryLine": "{years} বছর ({mode}, মুদ্রাস্ফীতি {inf}%): A {valA} (মূলধন {prinA}, লাভ {gainA})",
+    "shareCompareLine": "B {valB} (পার্থক্য {diff})",
+    "pastTitle": "সংস্করণের ইতিহাস",
+    "pastCurrent": "বর্তমান সংস্করণ",
+    "pastHint": "আলাদা সেটিংসসহ পুরোনো সংস্করণ নতুন ট্যাবে খুলুন বা HTML ফাইল ডাউনলোড করুন। এটি নিজে থেকে আপডেট হবে না এবং বর্তমান সংস্করণ বদলাবে না।",
+    "openPast": "খুলুন",
+    "savePast": "ডাউনলোড",
+    "pastAll": "সব সংস্করণ দেখুন",
+    "pastLoading": "লোড হচ্ছে…",
+    "pastEmpty": "কোনো পুরোনো সংস্করণ নেই।",
+    "pastUnavailable": "ইন্টারনেট সংযোগ দেখে আবার ইতিহাস খুলুন।",
+    "language": "ভাষা",
+    "auto": "স্বয়ংক্রিয়",
+    "help": "সহায়তা",
+    "close": "বন্ধ করুন",
+    "installApple": "Safari-তে শেয়ার → হোম স্ক্রিনে যোগ করুন → যোগ করুন চাপুন।",
+    "installAndroid": "Chrome-এ ⋮ মেনু খুলুন, ইনস্টল করুন বা হোম স্ক্রিনে যোগ করুন বেছে নিন এবং নির্দেশনা অনুসরণ করুন।",
+    "download": "অফলাইনে ব্যবহারের জন্য HTML ডাউনলোড করুন",
+    "browserUpdates": "ব্রাউজার প্রতিবার খোলার সময় আপডেট খোঁজে।",
+    "updates": "ইনস্টল করা অ্যাপ আপডেট করতে “আপডেট খুঁজুন ও ইনস্টল করুন” বেছে নিন। পরের বার খুললে নতুন সংস্করণ চালু হবে।",
+    "downloadHelp": "বর্তমান সংস্করণ অফলাইন HTML ফাইল হিসেবে রাখুন। ডাউনলোড করলে ইনস্টল করা অ্যাপ আপডেট হয় না। আপডেটের পর আবার ডাউনলোড করুন।",
+    "fixedVersion": "ইন্টারনেট সংযোগ থাকলেও HTML ফাইল নিজে থেকে আপডেট হয় না। নতুন সংস্করণের জন্য আবার ডাউনলোড করুন।",
+    "author": "TaiOne নামটি শুনতে তাইওয়ানের মতো। আশা করি এই ছোট ছোট টুলগুলো আপনার ভালো লাগলে তাইওয়ানকেও আরেকটু বেশি ভালো লাগবে।",
+    "feedback": "সমস্যা জানান / পরামর্শ / নতুন অ্যাপের অনুরোধ",
+    "checkUpdate": "আপডেট খুঁজুন ও ইনস্টল করুন",
+    "checking": "যাচাই চলছে…",
+    "latest": "আপনার কাছে সর্বশেষ সংস্করণ আছে।",
+    "updated": "পরের বার অ্যাপ খুললে নতুন সংস্করণ চালু হবে।",
+    "updateFailed": "আপডেট হয়নি। সংযোগ দেখে আবার চেষ্টা করুন।"
+  },
+  "id": {
+    "name": "Bahasa Indonesia",
+    "appTitle": "Simulasi bunga majemuk",
+    "pageTitle": "Simulasi bunga majemuk — Compound Lab",
+    "modeNominal": "Nominal",
+    "modeReal": "Nilai hari ini",
+    "share": "Bagikan",
+    "projectedValueA": "Proyeksi Paket A",
+    "totalPrincipal": "Total modal",
+    "totalGain": "Pertumbuhan",
+    "planDiff": "B − A",
+    "principalShort": "Modal",
+    "gainShort": "Bunga",
+    "chartTitle": "Grafik pertumbuhan",
+    "chartHint": "Geser grafik untuk cek per tahun",
+    "chartAria": "Grafik bunga majemuk interaktif membandingkan Paket A, modal, dan Paket B.",
+    "planA": "Paket A",
+    "planB": "Paket B",
+    "nominalRef": "Ref. nominal",
+    "scheduleTitle": "Rincian tahunan",
+    "exportCsv": "Ekspor CSV",
+    "colYear": "Tahun",
+    "colPlanA": "Paket A",
+    "colPlanB": "Paket B",
+    "colDiff": "B − A",
+    "savedTitle": "Skenario & cadangan",
+    "snapshotPlaceholder": "Nama skenario",
+    "saveScenario": "Simpan",
+    "snapshotEmpty": "Belum ada skenario tersimpan.",
+    "loadBtn": "Muat",
+    "deleteBtn": "Hapus",
+    "exportJson": "Ekspor JSON",
+    "importJson": "Impor JSON",
+    "presetRetirement": "Pensiun",
+    "presetHome": "DP Rumah",
+    "presetInflation": "Inflasi",
+    "compareLabel": "Bandingkan B",
+    "editingPlanB": "Mengedit Paket B",
+    "copyAToB": "Salin dari A",
+    "principalLabel": "Dana awal",
+    "monthlyLabel": "Setoran bulanan",
+    "rateLabel": "Imbal hasil/tahun (%)",
+    "yearsLabel": "Jangka waktu",
+    "yearsUnit": "thn",
+    "yrShort": "t",
+    "yearLabel": "Tahun {n}",
+    "inflationLabel": "Inflasi (%)",
+    "advancedSettings": "Asumsi & mata uang",
+    "currencyLabel": "Mata uang",
+    "frequencyLabel": "Frekuensi bunga",
+    "freqMonthly": "Bulanan",
+    "freqQuarterly": "Kuartalan",
+    "freqAnnual": "Tahunan",
+    "timingLabel": "Waktu setoran",
+    "timingEnd": "Akhir bulan",
+    "timingStart": "Awal bulan",
+    "formulaNote": "Memakai suku bunga bulanan ekuivalen. Nilai hari ini didiskon (1+inflasi)^tahun. Tanpa pajak & biaya.",
+    "resetDefaults": "Reset",
+    "helpIntro": "Simulasi bunga majemuk dengan inflasi dan perbandingan A/B tanpa iklan & luring.",
+    "helpCalcTitle": "Cara hitung",
+    "helpCalcBody": "Pilih nominal atau nilai hari ini dan geser grafik untuk detail tiap tahun.",
+    "helpPrivacyTitle": "Privasi",
+    "helpPrivacyBody": "Semua data hanya di perangkat Anda dengan cadangan JSON.",
+    "moreApps": "Aplikasi TaiOne lainnya ↗",
+    "undo": "Urungkan",
+    "unexpectedError": "Terjadi kesalahan. Muat ulang halaman.",
+    "reload": "Muat ulang",
+    "altRealPrefix": "Daya beli hari ini: ",
+    "altNominalPrefix": "Nilai nominal masa depan: ",
+    "copiedShare": "Ringkasan & tautan disalin",
+    "sharedPlan": "Dibagikan",
+    "copiedPlanA": "A disalin ke B",
+    "savedOk": "Disimpan",
+    "loadedOk": "Dimuat",
+    "deletedUndo": "Dihapus",
+    "resetDone": "Direset",
+    "restored": "Dipulihkan",
+    "exportDone": "File diunduh",
+    "importDone": "Cadangan diimpor",
+    "importFailed": "Gagal membaca file",
+    "nameRequired": "Masukkan nama dulu",
+    "shareSummaryLine": "{years} thn ({mode}, inflasi {inf}%): A {valA} (modal {prinA}, bunga {gainA})",
+    "shareCompareLine": "B {valB} (selisih {diff})",
+    "pastTitle": "Riwayat versi",
+    "pastCurrent": "Versi saat ini",
+    "pastHint": "Buka versi tetap di tab baru dengan pengaturan terpisah atau unduh file HTML. Versi saat ini tidak berubah.",
+    "openPast": "Buka",
+    "savePast": "Unduh",
+    "pastAll": "Tampilkan semua versi",
+    "pastLoading": "Memuat…",
+    "pastEmpty": "Belum ada versi sebelumnya.",
+    "pastUnavailable": "Periksa koneksi internet dan buka kembali riwayat versi.",
+    "language": "Bahasa",
+    "auto": "Otomatis",
+    "help": "Bantuan",
+    "close": "Tutup",
+    "installApple": "Di Safari, ketuk Bagikan → Tambah ke Layar Utama → Tambah.",
+    "installAndroid": "Di Chrome, buka menu ⋮, pilih Instal atau Tambahkan ke layar utama, lalu ikuti petunjuknya.",
+    "download": "Unduh HTML untuk penggunaan offline",
+    "browserUpdates": "Browser memeriksa pembaruan setiap kali dibuka.",
+    "updates": "Untuk memperbarui aplikasi terinstal, pilih “Periksa dan instal pembaruan”. Versi baru berlaku saat aplikasi dibuka kembali.",
+    "downloadHelp": "Simpan versi saat ini sebagai HTML luring. Unduhan tidak memperbarui aplikasi terinstal. Unduh kembali setelah memperbarui aplikasi.",
+    "fixedVersion": "File HTML tidak diperbarui otomatis meskipun terhubung ke internet. Unduh lagi untuk mendapatkan versi yang lebih baru.",
+    "author": "TaiOne terdengar seperti Taiwan. Jika Anda menyukai alat-alat kecil ini, semoga Anda juga makin menyukai Taiwan.",
+    "feedback": "Laporkan masalah / saran / ide aplikasi",
+    "checkUpdate": "Periksa dan instal pembaruan",
+    "checking": "Memeriksa…",
+    "latest": "Versi sudah terbaru.",
+    "updated": "Pembaruan akan diterapkan saat aplikasi dibuka kembali.",
+    "updateFailed": "Pembaruan gagal. Periksa koneksi dan coba lagi."
+  },
+  "vi": {
+    "name": "Tiếng Việt",
+    "appTitle": "Biểu đồ lãi kép",
+    "pageTitle": "Biểu đồ lãi kép — Compound Lab",
+    "modeNominal": "Danh nghĩa",
+    "modeReal": "Giá trị thực",
+    "share": "Chia sẻ",
+    "projectedValueA": "Dự kiến Phương án A",
+    "totalPrincipal": "Tổng vốn gốc",
+    "totalGain": "Tiền lãi kép",
+    "planDiff": "B − A",
+    "principalShort": "Vốn",
+    "gainShort": "Lãi",
+    "chartTitle": "Đường cong tăng trưởng",
+    "chartHint": "Kéo biểu đồ để xem từng năm",
+    "chartAria": "Biểu đồ lãi kép tương tác so sánh Phương án A, vốn và Phương án B.",
+    "planA": "Phương án A",
+    "planB": "Phương án B",
+    "nominalRef": "Tham chiếu",
+    "scheduleTitle": "Chi tiết hàng năm",
+    "exportCsv": "Xuất CSV",
+    "colYear": "Năm",
+    "colPlanA": "Phương án A",
+    "colPlanB": "Phương án B",
+    "colDiff": "B − A",
+    "savedTitle": "Kịch bản đã lưu & sao lưu",
+    "snapshotPlaceholder": "Tên kịch bản",
+    "saveScenario": "Lưu",
+    "snapshotEmpty": "Chưa có kịch bản nào.",
+    "loadBtn": "Tải",
+    "deleteBtn": "Xóa",
+    "exportJson": "Xuất JSON",
+    "importJson": "Nhập JSON",
+    "presetRetirement": "Hưu trí",
+    "presetHome": "Mua nhà",
+    "presetInflation": "Lạm phát",
+    "compareLabel": "So sánh B",
+    "editingPlanB": "Đang sửa Phương án B",
+    "copyAToB": "Chép từ A",
+    "principalLabel": "Vốn ban đầu",
+    "monthlyLabel": "Góp hàng tháng",
+    "rateLabel": "Lãi suất năm (%)",
+    "yearsLabel": "Thời gian",
+    "yearsUnit": "năm",
+    "yrShort": "n",
+    "yearLabel": "Năm {n}",
+    "inflationLabel": "Lạm phát (%)",
+    "advancedSettings": "Giả định & tiền tệ",
+    "currencyLabel": "Tiền tệ",
+    "frequencyLabel": "Ghép lãi",
+    "freqMonthly": "Hàng tháng",
+    "freqQuarterly": "Hàng quý",
+    "freqAnnual": "Hàng năm",
+    "timingLabel": "Thời điểm góp",
+    "timingEnd": "Cuối tháng",
+    "timingStart": "Đầu tháng",
+    "formulaNote": "Dùng lãi suất tháng tương đương. Giá trị thực chiết khấu theo (1+lạm phát)^năm. Chưa gồm thuế phí.",
+    "resetDefaults": "Đặt lại",
+    "helpIntro": "Mô phỏng đầu tư định kỳ có tính lạm phát và so sánh A/B ngoại tuyến, không quảng cáo.",
+    "helpCalcTitle": "Cách tính",
+    "helpCalcBody": "Chuyển đổi danh nghĩa/thực và kéo trên biểu đồ để xem từng năm.",
+    "helpPrivacyTitle": "Quyền riêng tư",
+    "helpPrivacyBody": "Mọi dữ liệu chỉ lưu trên thiết bị với sao lưu JSON.",
+    "moreApps": "Ứng dụng khác của TaiOne ↗",
+    "undo": "Hoàn tác",
+    "unexpectedError": "Đã xảy ra lỗi. Hãy tải lại trang.",
+    "reload": "Tải lại",
+    "altRealPrefix": "Sức mua hôm nay: ",
+    "altNominalPrefix": "Giá trị danh nghĩa tương lai: ",
+    "copiedShare": "Đã sao chép tóm tắt & liên kết",
+    "sharedPlan": "Đã chia sẻ",
+    "copiedPlanA": "Đã chép A sang B",
+    "savedOk": "Đã lưu",
+    "loadedOk": "Đã tải",
+    "deletedUndo": "Đã xóa",
+    "resetDone": "Đã đặt lại",
+    "restored": "Đã khôi phục",
+    "exportDone": "Đã tải tệp",
+    "importDone": "Đã nhập sao lưu",
+    "importFailed": "Không đọc được tệp",
+    "nameRequired": "Hãy nhập tên trước",
+    "shareSummaryLine": "{years} năm ({mode}, lạm phát {inf}%): A {valA} (vốn {prinA}, lãi {gainA})",
+    "shareCompareLine": "B {valB} (chênh {diff})",
+    "pastTitle": "Lịch sử phiên bản",
+    "pastCurrent": "Phiên bản hiện tại",
+    "pastHint": "Mở phiên bản cố định trong thẻ mới với cài đặt riêng hoặc tải tệp HTML. Phiên bản hiện tại không thay đổi.",
+    "openPast": "Mở",
+    "savePast": "Tải xuống",
+    "pastAll": "Hiện tất cả phiên bản",
+    "pastLoading": "Đang tải…",
+    "pastEmpty": "Chưa có phiên bản cũ.",
+    "pastUnavailable": "Kiểm tra kết nối rồi mở lại lịch sử phiên bản.",
+    "language": "Ngôn ngữ",
+    "auto": "Tự động",
+    "help": "Hướng dẫn",
+    "close": "Đóng",
+    "installApple": "Trong Safari, chạm Chia sẻ → Thêm vào MH chính → Thêm.",
+    "installAndroid": "Trong Chrome, mở trình đơn ⋮, chọn Cài đặt hoặc Thêm vào màn hình chính rồi làm theo hướng dẫn.",
+    "download": "Tải tệp HTML dùng ngoại tuyến",
+    "browserUpdates": "Trình duyệt kiểm tra cập nhật mỗi khi mở.",
+    "updates": "Để cập nhật ứng dụng đã cài, chọn “Kiểm tra và cài đặt bản cập nhật”. Phiên bản mới có hiệu lực vào lần mở tiếp theo.",
+    "downloadHelp": "Lưu phiên bản hiện tại dưới dạng HTML ngoại tuyến. Việc tải xuống không cập nhật ứng dụng đã cài. Hãy tải lại tệp sau khi cập nhật.",
+    "fixedVersion": "Tệp HTML không tự cập nhật ngay cả khi có mạng. Hãy tải lại để dùng phiên bản mới hơn.",
+    "author": "TaiOne nghe gần giống Taiwan, tên tiếng Anh của Đài Loan. Nếu bạn thích những công cụ nhỏ này, hy vọng bạn cũng sẽ yêu Đài Loan thêm một chút.",
+    "feedback": "Báo lỗi / góp ý / đề xuất ứng dụng",
+    "checkUpdate": "Kiểm tra và cài đặt bản cập nhật",
+    "checking": "Đang kiểm tra…",
+    "latest": "Bạn đang dùng phiên bản mới nhất.",
+    "updated": "Bản cập nhật sẽ có hiệu lực khi mở ứng dụng lần tới.",
+    "updateFailed": "Không thể cập nhật. Hãy kiểm tra kết nối và thử lại."
+  },
+  "th": {
+    "name": "ไทย",
+    "appTitle": "กราฟดอกเบี้ยทบต้น",
+    "pageTitle": "กราฟดอกเบี้ยทบต้น — Compound Lab",
+    "modeNominal": "มูลค่าตัวเลข",
+    "modeReal": "มูลค่าวันนี้",
+    "share": "แชร์",
+    "projectedValueA": "มูลค่าคาดการณ์แผน A",
+    "totalPrincipal": "เงินต้นรวม",
+    "totalGain": "ผลตอบแทนทบต้น",
+    "planDiff": "B − A",
+    "principalShort": "เงินต้น",
+    "gainShort": "กำไร",
+    "chartTitle": "กราฟการเติบโต",
+    "chartHint": "ลากกราฟเพื่อดูแต่ละปี",
+    "chartAria": "กราฟดอกเบี้ยทบต้นเปรียบเทียบแผน A เงินต้น และแผน B",
+    "planA": "แผน A",
+    "planB": "แผน B",
+    "nominalRef": "เส้นอ้างอิง",
+    "scheduleTitle": "ตารางรายปี",
+    "exportCsv": "ส่งออก CSV",
+    "colYear": "ปี",
+    "colPlanA": "แผน A",
+    "colPlanB": "แผน B",
+    "colDiff": "B − A",
+    "savedTitle": "แผนที่บันทึกและสำรองข้อมูล",
+    "snapshotPlaceholder": "ชื่อแผน",
+    "saveScenario": "บันทึก",
+    "snapshotEmpty": "ยังไม่มีแผนที่บันทึก",
+    "loadBtn": "โหลด",
+    "deleteBtn": "ลบ",
+    "exportJson": "ส่งออก JSON",
+    "importJson": "นำเข้า JSON",
+    "presetRetirement": "เกษียณ",
+    "presetHome": "ดาวน์บ้าน",
+    "presetInflation": "เงินเฟ้อ",
+    "compareLabel": "เทียบ B",
+    "editingPlanB": "กำลังแก้แผน B",
+    "copyAToB": "คัดลอกจาก A",
+    "principalLabel": "เงินลงทุนเริ่มต้น",
+    "monthlyLabel": "ออมรายเดือน",
+    "rateLabel": "ผลตอบแทน/ปี (%)",
+    "yearsLabel": "ระยะเวลา",
+    "yearsUnit": "ปี",
+    "yrShort": "ป",
+    "yearLabel": "ปีที่ {n}",
+    "inflationLabel": "เงินเฟ้อ (%)",
+    "advancedSettings": "สมมติฐานและสกุลเงิน",
+    "currencyLabel": "สกุลเงิน",
+    "frequencyLabel": "รอบทบต้น",
+    "freqMonthly": "รายเดือน",
+    "freqQuarterly": "รายไตรมาส",
+    "freqAnnual": "รายปี",
+    "timingLabel": "จังหวะลงทุน",
+    "timingEnd": "สิ้นเดือน",
+    "timingStart": "ต้นเดือน",
+    "formulaNote": "ใช้อัตรารายเดือนเทียบเท่า มูลค่าวันนี้คิดลดด้วย (1+เงินเฟ้อ)^ปี ไม่รวมภาษีและค่าธรรมเนียม",
+    "resetDefaults": "รีเซ็ต",
+    "helpIntro": "คำนวณดอกเบี้ยทบต้นแบบปรับเงินเฟ้อและเทียบแผน A/B แบบออฟไลน์ ไม่มีโฆษณา",
+    "helpCalcTitle": "วิธีคำนวณ",
+    "helpCalcBody": "สลับระหว่างมูลค่าตัวเลขและมูลค่าวันนี้ แล้วลากบนกราฟเพื่อดูรายละเอียด",
+    "helpPrivacyTitle": "ความเป็นส่วนตัว",
+    "helpPrivacyBody": "ข้อมูลทั้งหมดเก็บไว้ในเครื่องของคุณ รองรับการสำรอง JSON",
+    "moreApps": "แอปอื่น ๆ ของ TaiOne ↗",
+    "undo": "เลิกทำ",
+    "unexpectedError": "เกิดข้อผิดพลาด กรุณาโหลดใหม่",
+    "reload": "โหลดใหม่",
+    "altRealPrefix": "กำลังซื้อวันนี้: ",
+    "altNominalPrefix": "มูลค่าตัวเลขในอนาคต: ",
+    "copiedShare": "คัดลอกสรุปและลิงก์แล้ว",
+    "sharedPlan": "แชร์แล้ว",
+    "copiedPlanA": "คัดลอก A ไปยัง B แล้ว",
+    "savedOk": "บันทึกแล้ว",
+    "loadedOk": "โหลดแล้ว",
+    "deletedUndo": "ลบแล้ว",
+    "resetDone": "รีเซ็ตแล้ว",
+    "restored": "กู้คืนแล้ว",
+    "exportDone": "ดาวน์โหลดไฟล์แล้ว",
+    "importDone": "นำเข้าแล้ว",
+    "importFailed": "อ่านไฟล์ไม่ได้",
+    "nameRequired": "กรุณาใส่ชื่อก่อน",
+    "shareSummaryLine": "{years} ปี ({mode}, เงินเฟ้อ {inf}%): A {valA} (ต้น {prinA}, กำไร {gainA})",
+    "shareCompareLine": "B {valB} (ต่าง {diff})",
+    "pastTitle": "ประวัติเวอร์ชัน",
+    "pastCurrent": "เวอร์ชันปัจจุบัน",
+    "pastHint": "เปิดเวอร์ชันเก่าที่ไม่อัปเดตอัตโนมัติในแท็บใหม่โดยแยกการตั้งค่า หรือดาวน์โหลดไฟล์ HTML เวอร์ชันปัจจุบันจะไม่เปลี่ยนแปลง",
+    "openPast": "เปิด",
+    "savePast": "ดาวน์โหลด",
+    "pastAll": "แสดงทุกเวอร์ชัน",
+    "pastLoading": "กำลังโหลด…",
+    "pastEmpty": "ไม่มีเวอร์ชันเก่าให้ใช้",
+    "pastUnavailable": "ตรวจสอบการเชื่อมต่อแล้วเปิดประวัติเวอร์ชันอีกครั้ง",
+    "language": "ภาษา",
+    "auto": "อัตโนมัติ",
+    "help": "วิธีใช้",
+    "close": "ปิด",
+    "installApple": "ใน Safari แตะแชร์ → เพิ่มไปยังหน้าจอโฮม → เพิ่ม",
+    "installAndroid": "ใน Chrome ให้เปิดเมนู ⋮ เลือกติดตั้งหรือเพิ่มลงในหน้าจอหลัก แล้วทำตามคำแนะนำ",
+    "download": "ดาวน์โหลด HTML สำหรับใช้ออฟไลน์",
+    "browserUpdates": "เบราว์เซอร์จะตรวจสอบการอัปเดตทุกครั้งที่เปิด",
+    "updates": "หากต้องการอัปเดตแอปที่ติดตั้ง ให้เลือก “ตรวจสอบและติดตั้งการอัปเดต” เวอร์ชันใหม่จะมีผลเมื่อเปิดครั้งถัดไป",
+    "downloadHelp": "บันทึกเวอร์ชันปัจจุบันเป็นไฟล์ HTML ออฟไลน์ การดาวน์โหลดจะไม่อัปเดตแอปที่ติดตั้ง โปรดดาวน์โหลดไฟล์อีกครั้งหลังอัปเดต",
+    "fixedVersion": "ไฟล์ HTML จะไม่อัปเดตอัตโนมัติแม้จะเชื่อมต่ออินเทอร์เน็ต หากต้องการเวอร์ชันใหม่ ให้ดาวน์โหลดอีกครั้ง",
+    "author": "TaiOne ออกเสียงคล้ายกับคำว่าไต้หวัน ถ้าคุณชอบเครื่องมือเล็ก ๆ เหล่านี้ ก็หวังว่าคุณจะชอบไต้หวันมากขึ้นอีกนิดด้วย",
+    "feedback": "แจ้งปัญหา / ข้อเสนอแนะ / ขอแอปใหม่",
+    "checkUpdate": "ตรวจสอบและติดตั้งการอัปเดต",
+    "checking": "กำลังตรวจสอบ…",
+    "latest": "คุณใช้เวอร์ชันล่าสุดแล้ว",
+    "updated": "เวอร์ชันใหม่จะมีผลเมื่อเปิดแอปครั้งถัดไป",
+    "updateFailed": "อัปเดตไม่สำเร็จ โปรดตรวจสอบการเชื่อมต่อแล้วลองอีกครั้ง"
+  }
+};
+
+function matchLanguage(tag) {
+  if (!tag) return;
+  const [base, ...parts] = tag.toLowerCase().replaceAll('_', '-').split('-');
+  if (base === 'zh') {
+    if (parts.includes('hant')) return 'zh-TW';
+    if (parts.includes('hans')) return 'zh-CN';
+    return parts.some(part => ['tw', 'hk', 'mo'].includes(part)) ? 'zh-TW' : 'zh-CN';
+  }
+  if (Object.hasOwn(messages, base)) return base;
+}
+
+function detectLanguage(preferences, language) {
+  const primary = preferences?.[0] || language;
+  return matchLanguage(primary) || 'en';
+}
+
+if (typeof module !== 'undefined') module.exports = { messages, matchLanguage, detectLanguage };
+</script>
+<script>
+'use strict';
+
+// Pure compound interest calculation engine (no DOM, no network, no storage).
+const COMPOUND_LIMITS = Object.freeze({
+  principal: { min: 0, max: 100000000 },
+  monthly: { min: 0, max: 10000000 },
+  rate: { min: 0, max: 30 },
+  years: { min: 1, max: 60 },
+  inflation: { min: 0, max: 15 },
+  frequencies: Object.freeze([12, 4, 1]),
+  timings: Object.freeze(['end', 'start']),
+  modes: Object.freeze(['nominal', 'real']),
+  currencies: Object.freeze({
+    USD: { symbol: '$', code: 'USD', label: 'USD ($)' },
+    TWD: { symbol: 'NT$', code: 'TWD', label: 'TWD (NT$)' },
+    JPY: { symbol: '¥', code: 'JPY', label: 'JPY (¥)' },
+    EUR: { symbol: '€', code: 'EUR', label: 'EUR (€)' },
+    GBP: { symbol: '£', code: 'GBP', label: 'GBP (£)' },
+    CNY: { symbol: 'CN¥', code: 'CNY', label: 'CNY (CN¥)' },
+    KRW: { symbol: '₩', code: 'KRW', label: 'KRW (₩)' }
+  }),
+  maxSnapshots: 20
+});
+
+function defaultCurrencyForLang(lang) {
+  if (lang === 'zh-TW') return 'TWD';
+  if (lang === 'ja') return 'JPY';
+  if (lang === 'ko') return 'KRW';
+  if (lang === 'zh-CN') return 'CNY';
+  if (lang === 'de' || lang === 'fr' || lang === 'es' || lang === 'it' || lang === 'pt') return 'EUR';
+  return 'USD';
+}
+
+function createDefaultState(lang) {
+  const cur = defaultCurrencyForLang(lang);
+  const scale = cur === 'TWD' ? 30 : cur === 'JPY' ? 100 : cur === 'KRW' ? 1000 : cur === 'CNY' ? 5 : 1;
+  return {
+    schemaVersion: 1,
+    years: 20,
+    inflation: 2.5,
+    mode: 'nominal',
+    currency: cur,
+    compare: true,
+    activePlan: 'a',
+    planA: {
+      principal: 10000 * scale,
+      monthly: 500 * scale,
+      rate: 7,
+      frequency: 12,
+      timing: 'end'
+    },
+    planB: {
+      principal: 10000 * scale,
+      monthly: 500 * scale,
+      rate: 9,
+      frequency: 12,
+      timing: 'end'
+    }
+  };
+}
+
+function createPresetState(presetKey, baseState) {
+  const cur = baseState?.currency && Object.hasOwn(COMPOUND_LIMITS.currencies, baseState.currency)
+    ? baseState.currency : 'USD';
+  const scale = cur === 'TWD' ? 30 : cur === 'JPY' ? 100 : cur === 'KRW' ? 1000 : cur === 'CNY' ? 5 : 1;
+  if (presetKey === 'retirement') {
+    return {
+      schemaVersion: 1,
+      years: 30,
+      inflation: 2.5,
+      mode: 'real',
+      currency: cur,
+      compare: true,
+      activePlan: baseState?.activePlan === 'b' ? 'b' : 'a',
+      planA: { principal: 20000 * scale, monthly: 600 * scale, rate: 6.5, frequency: 12, timing: 'end' },
+      planB: { principal: 20000 * scale, monthly: 900 * scale, rate: 6.5, frequency: 12, timing: 'end' }
+    };
+  }
+  if (presetKey === 'home') {
+    return {
+      schemaVersion: 1,
+      years: 8,
+      inflation: 2.0,
+      mode: 'nominal',
+      currency: cur,
+      compare: true,
+      activePlan: baseState?.activePlan === 'b' ? 'b' : 'a',
+      planA: { principal: 15000 * scale, monthly: 1200 * scale, rate: 3.5, frequency: 12, timing: 'end' },
+      planB: { principal: 15000 * scale, monthly: 1200 * scale, rate: 6.0, frequency: 12, timing: 'end' }
+    };
+  }
+  if (presetKey === 'inflation') {
+    return {
+      schemaVersion: 1,
+      years: 25,
+      inflation: 4.5,
+      mode: 'real',
+      currency: cur,
+      compare: true,
+      activePlan: baseState?.activePlan === 'b' ? 'b' : 'a',
+      planA: { principal: 10000 * scale, monthly: 500 * scale, rate: 4.5, frequency: 12, timing: 'end' },
+      planB: { principal: 10000 * scale, monthly: 500 * scale, rate: 8.0, frequency: 12, timing: 'end' }
+    };
+  }
+  return createDefaultState();
+}
+
+function clampNumber(value, min, max, fallback) {
+  const n = Number(value);
+  if (!Number.isFinite(n)) return fallback;
+  return Math.max(min, Math.min(max, n));
+}
+
+function sanitizePlan(raw, fallback) {
+  const input = raw && typeof raw === 'object' ? raw : {};
+  const freq = Number(input.frequency);
+  return {
+    principal: Math.round(clampNumber(input.principal, COMPOUND_LIMITS.principal.min, COMPOUND_LIMITS.principal.max, fallback.principal)),
+    monthly: Math.round(clampNumber(input.monthly, COMPOUND_LIMITS.monthly.min, COMPOUND_LIMITS.monthly.max, fallback.monthly)),
+    rate: Math.round(clampNumber(input.rate, COMPOUND_LIMITS.rate.min, COMPOUND_LIMITS.rate.max, fallback.rate) * 100) / 100,
+    frequency: COMPOUND_LIMITS.frequencies.includes(freq) ? freq : fallback.frequency,
+    timing: COMPOUND_LIMITS.timings.includes(input.timing) ? input.timing : fallback.timing
+  };
+}
+
+function sanitizeState(raw, fallback) {
+  const base = fallback || createDefaultState('en');
+  if (!raw || typeof raw !== 'object') return JSON.parse(JSON.stringify(base));
+  const cur = typeof raw.currency === 'string' && Object.hasOwn(COMPOUND_LIMITS.currencies, raw.currency)
+    ? raw.currency : base.currency;
+  return {
+    schemaVersion: 1,
+    years: Math.round(clampNumber(raw.years, COMPOUND_LIMITS.years.min, COMPOUND_LIMITS.years.max, base.years)),
+    inflation: Math.round(clampNumber(raw.inflation, COMPOUND_LIMITS.inflation.min, COMPOUND_LIMITS.inflation.max, base.inflation) * 100) / 100,
+    mode: COMPOUND_LIMITS.modes.includes(raw.mode) ? raw.mode : base.mode,
+    currency: cur,
+    compare: typeof raw.compare === 'boolean' ? raw.compare : base.compare,
+    activePlan: raw.activePlan === 'b' ? 'b' : 'a',
+    planA: sanitizePlan(raw.planA, base.planA),
+    planB: sanitizePlan(raw.planB, base.planB)
+  };
+}
+
+function sanitizeSnapshotList(raw) {
+  if (!Array.isArray(raw)) return [];
+  const out = [];
+  for (const item of raw) {
+    if (!item || typeof item !== 'object') continue;
+    const id = typeof item.id === 'string' && /^[\w-]{1,40}$/.test(item.id)
+      ? item.id : 's-' + Math.random().toString(36).slice(2, 10);
+    const name = typeof item.name === 'string' ? item.name.trim().slice(0, 60) : '';
+    if (!name) continue;
+    const savedAt = typeof item.savedAt === 'string' && !Number.isNaN(Date.parse(item.savedAt))
+      ? item.savedAt : new Date().toISOString();
+    out.push({
+      id,
+      name,
+      savedAt,
+      state: sanitizeState(item.state)
+    });
+    if (out.length >= COMPOUND_LIMITS.maxSnapshots) break;
+  }
+  return out;
+}
+
+// Computes exact monthly cash-flow simulation matching equivalent monthly rate for the selected compounding frequency.
+function simulatePlan(plan, years, inflationPct) {
+  const safeYears = Math.round(clampNumber(years, 1, 60, 20));
+  const principal = Math.max(0, Number(plan.principal) || 0);
+  const monthly = Math.max(0, Number(plan.monthly) || 0);
+  const rate = Math.max(0, Number(plan.rate) || 0) / 100;
+  const freq = COMPOUND_LIMITS.frequencies.includes(Number(plan.frequency)) ? Number(plan.frequency) : 12;
+  const inf = Math.max(0, Number(inflationPct) || 0) / 100;
+  const atStart = plan.timing === 'start';
+
+  // Equivalent monthly rate so nominal APR compounded `freq` times/year matches Investor.gov annual balances.
+  const monthlyRate = rate === 0 ? 0 : Math.pow(1 + rate / freq, freq / 12) - 1;
+
+  let balance = principal;
+  let contributed = principal;
+  const points = [{
+    year: 0,
+    nominalBalance: balance,
+    realBalance: balance,
+    nominalPrincipal: contributed,
+    realPrincipal: contributed,
+    nominalInterest: 0,
+    realInterest: 0,
+    yearlyContribution: 0,
+    yearlyInterestNominal: 0,
+    inflationFactor: 1
+  }];
+
+  for (let y = 1; y <= safeYears; y++) {
+    const startBalance = balance;
+    const startContrib = contributed;
+    for (let m = 1; m <= 12; m++) {
+      if (atStart) {
+        balance += monthly;
+        contributed += monthly;
+        balance *= (1 + monthlyRate);
+      } else {
+        balance *= (1 + monthlyRate);
+        balance += monthly;
+        contributed += monthly;
+      }
+    }
+    const factor = Math.pow(1 + inf, y);
+    const realBalance = balance / factor;
+    const realPrincipal = contributed / factor;
+    points.push({
+      year: y,
+      nominalBalance: balance,
+      realBalance,
+      nominalPrincipal: contributed,
+      realPrincipal,
+      nominalInterest: Math.max(0, balance - contributed),
+      realInterest: realBalance - realPrincipal,
+      yearlyContribution: contributed - startContrib,
+      yearlyInterestNominal: Math.max(0, balance - startBalance - (contributed - startContrib)),
+      inflationFactor: factor
+    });
+  }
+
+  return points;
+}
+
+function encodeStateHash(state) {
+  const s = sanitizeState(state);
+  const p = new URLSearchParams();
+  p.set('y', String(s.years));
+  p.set('i', String(s.inflation));
+  p.set('m', s.mode === 'real' ? 'r' : 'n');
+  p.set('c', s.currency);
+  p.set('cmp', s.compare ? '1' : '0');
+  p.set('ap', String(s.planA.principal));
+  p.set('am', String(s.planA.monthly));
+  p.set('ar', String(s.planA.rate));
+  p.set('af', String(s.planA.frequency));
+  p.set('at', s.planA.timing === 'start' ? 's' : 'e');
+  p.set('bp', String(s.planB.principal));
+  p.set('bm', String(s.planB.monthly));
+  p.set('br', String(s.planB.rate));
+  p.set('bf', String(s.planB.frequency));
+  p.set('bt', s.planB.timing === 'start' ? 's' : 'e');
+  return '#' + p.toString();
+}
+
+function decodeStateHash(hashStr, fallback) {
+  if (!hashStr || typeof hashStr !== 'string') return null;
+  const raw = hashStr.startsWith('#') ? hashStr.slice(1) : hashStr;
+  if (!raw || !raw.includes('=')) return null;
+  const p = new URLSearchParams(raw);
+  const knownKeys = ['y', 'i', 'm', 'c', 'cmp', 'ap', 'am', 'ar', 'af', 'at', 'bp', 'bm', 'br', 'bf', 'bt'];
+  if (!knownKeys.some(k => p.has(k))) return null;
+  const base = sanitizeState(fallback);
+  const next = {
+    schemaVersion: 1,
+    years: p.has('y') ? p.get('y') : base.years,
+    inflation: p.has('i') ? p.get('i') : base.inflation,
+    mode: p.get('m') === 'r' ? 'real' : p.get('m') === 'n' ? 'nominal' : base.mode,
+    currency: p.has('c') ? p.get('c') : base.currency,
+    compare: p.has('cmp') ? p.get('cmp') === '1' : base.compare,
+    activePlan: base.activePlan,
+    planA: {
+      principal: p.has('ap') ? p.get('ap') : base.planA.principal,
+      monthly: p.has('am') ? p.get('am') : base.planA.monthly,
+      rate: p.has('ar') ? p.get('ar') : base.planA.rate,
+      frequency: p.has('af') ? p.get('af') : base.planA.frequency,
+      timing: p.get('at') === 's' ? 'start' : p.get('at') === 'e' ? 'end' : base.planA.timing
+    },
+    planB: {
+      principal: p.has('bp') ? p.get('bp') : base.planB.principal,
+      monthly: p.has('bm') ? p.get('bm') : base.planB.monthly,
+      rate: p.has('br') ? p.get('br') : base.planB.rate,
+      frequency: p.has('bf') ? p.get('bf') : base.planB.frequency,
+      timing: p.get('bt') === 's' ? 'start' : p.get('bt') === 'e' ? 'end' : base.planB.timing
+    }
+  };
+  return sanitizeState(next, base);
+}
+
+function buildCsvRows(seriesA, seriesB, compare, labels) {
+  const esc = v => {
+    const str = String(v ?? '');
+    return /[",\n\r]/.test(str) ? '"' + str.replaceAll('"', '""') + '"' : str;
+  };
+  const header = [
+    labels.year,
+    labels.principalA,
+    labels.nominalA,
+    labels.realA,
+    labels.gainA
+  ];
+  if (compare) {
+    header.push(labels.nominalB, labels.realB, labels.diffReal);
+  }
+  const lines = [header.map(esc).join(',')];
+  for (let i = 0; i < seriesA.length; i++) {
+    const a = seriesA[i];
+    const row = [
+      a.year,
+      Math.round(a.nominalPrincipal),
+      Math.round(a.nominalBalance),
+      Math.round(a.realBalance),
+      Math.round(a.nominalInterest)
+    ];
+    if (compare && seriesB[i]) {
+      const b = seriesB[i];
+      row.push(Math.round(b.nominalBalance), Math.round(b.realBalance), Math.round(b.realBalance - a.realBalance));
+    }
+    lines.push(row.map(esc).join(','));
+  }
+  return '\uFEFF' + lines.join('\r\n') + '\r\n';
+}
+
+function buildBackupPayload(state, snapshots, release) {
+  return {
+    app: 'compound-lab',
+    schemaVersion: 1,
+    release: String(release || 'v001'),
+    exportedAt: new Date().toISOString(),
+    current: sanitizeState(state),
+    snapshots: sanitizeSnapshotList(snapshots)
+  };
+}
+
+function parseBackupPayload(text, fallbackState) {
+  let parsed;
+  try {
+    parsed = JSON.parse(String(text || ''));
+  } catch {
+    return { ok: false, error: 'invalidJson' };
+  }
+  if (!parsed || typeof parsed !== 'object') return { ok: false, error: 'invalidFormat' };
+  if (parsed.app && parsed.app !== 'compound-lab') return { ok: false, error: 'wrongApp' };
+  if (!parsed.current && !Array.isArray(parsed.snapshots)) return { ok: false, error: 'invalidFormat' };
+  return {
+    ok: true,
+    current: parsed.current ? sanitizeState(parsed.current, fallbackState) : sanitizeState(fallbackState),
+    snapshots: Array.isArray(parsed.snapshots) ? sanitizeSnapshotList(parsed.snapshots) : []
+  };
+}
+
+function formatMoney(value, currencyCode, compact = false) {
+  const meta = COMPOUND_LIMITS.currencies[currencyCode] || COMPOUND_LIMITS.currencies.USD;
+  const n = Number(value) || 0;
+  const sign = n < 0 ? '−' : '';
+  const abs = Math.abs(n);
+  if (compact) {
+    if (abs >= 1e9) return sign + meta.symbol + (abs / 1e9).toFixed(abs >= 1e10 ? 1 : 2).replace(/\.0+$/, '') + 'B';
+    if (abs >= 1e6) return sign + meta.symbol + (abs / 1e6).toFixed(abs >= 1e7 ? 1 : 2).replace(/\.0+$/, '') + 'M';
+    if (abs >= 1e3) return sign + meta.symbol + (abs / 1e3).toFixed(abs >= 1e5 ? 0 : 1).replace(/\.0$/, '') + 'K';
+    return sign + meta.symbol + Math.round(abs).toLocaleString('en-US');
+  }
+  return sign + meta.symbol + Math.round(abs).toLocaleString('en-US');
+}
+
+function niceAxisMax(maxVal) {
+  if (!Number.isFinite(maxVal) || maxVal <= 0) return 1000;
+  const rough = maxVal * 1.08;
+  const pow = Math.pow(10, Math.floor(Math.log10(rough)));
+  const frac = rough / pow;
+  let nice = 10;
+  if (frac <= 1.2) nice = 1.2;
+  else if (frac <= 1.6) nice = 1.6;
+  else if (frac <= 2) nice = 2;
+  else if (frac <= 2.4) nice = 2.4;
+  else if (frac <= 3.2) nice = 3.2;
+  else if (frac <= 4) nice = 4;
+  else if (frac <= 6) nice = 6;
+  else if (frac <= 8) nice = 8;
+  return nice * pow;
+}
+
+if (typeof module !== 'undefined') {
+  module.exports = {
+    COMPOUND_LIMITS,
+    defaultCurrencyForLang,
+    createDefaultState,
+    createPresetState,
+    sanitizeState,
+    sanitizeSnapshotList,
+    simulatePlan,
+    encodeStateHash,
+    decodeStateHash,
+    buildCsvRows,
+    buildBackupPayload,
+    parseBackupPayload,
+    formatMoney,
+    niceAxisMax
+  };
+}
+</script>
+<script>
+'use strict';
+
+// Pure SVG interactive area/line chart with touch & mouse scrubbing (zero dependencies).
+(function () {
+  const SVG_NS = 'http://www.w3.org/2000/svg';
+
+  function svgEl(tag, attrs, text) {
+    const node = document.createElementNS(SVG_NS, tag);
+    if (attrs) {
+      for (const [k, v] of Object.entries(attrs)) {
+        node.setAttribute(k, String(v));
+      }
+    }
+    if (text !== undefined) node.textContent = String(text);
+    return node;
+  }
+
+  function createCompoundChart(container, tooltipEl) {
+    let lastPayload = null;
+    let activeYear = null;
+    let geom = { left: 60, right: 16, top: 18, bottom: 32, width: 640, height: 280, maxYear: 20 };
+
+    function render(payload) {
+      lastPayload = payload;
+      const {
+        seriesA,
+        seriesB,
+        compare,
+        mode,
+        currency,
+        labels
+      } = payload;
+
+      const isReal = mode === 'real';
+      const maxYear = Math.max(1, seriesA.length - 1);
+      const cw = Math.max(280, Math.round(container.clientWidth || 640));
+      const ch = cw < 480 ? 238 : 296;
+      const left = cw < 480 ? 66 : 74;
+      const right = 18;
+      const top = 16;
+      const bottom = 30;
+      const plotW = cw - left - right;
+      const plotH = ch - top - bottom;
+
+      let rawMax = 0;
+      for (let i = 0; i < seriesA.length; i++) {
+        const a = seriesA[i];
+        rawMax = Math.max(rawMax, a.nominalBalance, a.realBalance, a.nominalPrincipal);
+        if (compare && seriesB[i]) {
+          const b = seriesB[i];
+          rawMax = Math.max(rawMax, b.nominalBalance, b.realBalance);
+        }
+      }
+      // In real mode keep nominal reference in scale so inflation gap is visually truthful.
+      // In nominal mode use nominal values. Both share the same max scale per current view cleanly:
+      if (!isReal) {
+        rawMax = 0;
+        for (let i = 0; i < seriesA.length; i++) {
+          rawMax = Math.max(rawMax, seriesA[i].nominalBalance);
+          if (compare && seriesB[i]) rawMax = Math.max(rawMax, seriesB[i].nominalBalance);
+        }
+      }
+      const yMax = niceAxisMax(rawMax);
+      const xOf = y => left + (y / maxYear) * plotW;
+      const yOf = v => top + plotH - (Math.max(0, v) / yMax) * plotH;
+
+      geom = { left, right, top, bottom, width: cw, height: ch, plotW, plotH, maxYear, yMax, xOf, yOf };
+
+      const svg = svgEl('svg', {
+        viewBox: `0 0 ${cw} ${ch}`,
+        width: cw,
+        height: ch,
+        class: 'chart-svg',
+        role: 'img',
+        'aria-label': labels.chartAria
+      });
+
+      const defs = svgEl('defs');
+      const gradA = svgEl('linearGradient', { id: 'gradPlanA', x1: '0', y1: '0', x2: '0', y2: '1' });
+      gradA.append(
+        svgEl('stop', { offset: '0%', 'stop-color': '#2d5a46', 'stop-opacity': '0.24' }),
+        svgEl('stop', { offset: '100%', 'stop-color': '#2d5a46', 'stop-opacity': '0.02' })
+      );
+      defs.append(gradA);
+      svg.append(defs);
+
+      // Horizontal gridlines & Y axis labels
+      const ticks = 4;
+      for (let t = 0; t <= ticks; t++) {
+        const val = (yMax / ticks) * t;
+        const py = yOf(val);
+        svg.append(svgEl('line', {
+          x1: left, y1: py.toFixed(1), x2: left + plotW, y2: py.toFixed(1),
+          stroke: t === 0 ? '#b7b9ae' : '#e3e2d8',
+          'stroke-width': t === 0 ? '1.2' : '1'
+        }));
+        const label = svgEl('text', {
+          x: left - 8, y: (py + 4).toFixed(1),
+          'text-anchor': 'end',
+          class: 'chart-tick',
+          dir: 'ltr'
+        }, formatMoney(val, currency, true));
+        svg.append(label);
+      }
+
+      // X axis ticks
+      const targetSteps = cw < 460 ? 4 : 6;
+      const rawStep = Math.max(1, Math.ceil(maxYear / targetSteps));
+      const xYears = new Set([0, maxYear]);
+      for (let y = rawStep; y < maxYear; y += rawStep) {
+        if (maxYear - y >= rawStep * 0.45) xYears.add(y);
+      }
+      for (const y of [...xYears].sort((a, b) => a - b)) {
+        const px = xOf(y);
+        svg.append(svgEl('text', {
+          x: px.toFixed(1),
+          y: ch - 8,
+          'text-anchor': y === 0 ? 'start' : y === maxYear ? 'end' : 'middle',
+          class: 'chart-tick',
+          dir: 'ltr'
+        }, `${y}${labels.yrShort}`));
+      }
+
+      const valA = pt => isReal ? pt.realBalance : pt.nominalBalance;
+      const valP = pt => isReal ? pt.realPrincipal : pt.nominalPrincipal;
+
+      // Area under Plan A
+      const areaPts = [`M ${xOf(0).toFixed(1)} ${yOf(0).toFixed(1)}`];
+      for (const pt of seriesA) areaPts.push(`L ${xOf(pt.year).toFixed(1)} ${yOf(valA(pt)).toFixed(1)}`);
+      areaPts.push(`L ${xOf(maxYear).toFixed(1)} ${yOf(0).toFixed(1)} Z`);
+      svg.append(svgEl('path', { d: areaPts.join(' '), fill: 'url(#gradPlanA)' }));
+
+      // In real mode, draw faint nominal reference for Plan A so inflation erosion stands out clearly.
+      if (isReal) {
+        const nomPath = seriesA.map((pt, i) => `${i === 0 ? 'M' : 'L'} ${xOf(pt.year).toFixed(1)} ${yOf(pt.nominalBalance).toFixed(1)}`).join(' ');
+        svg.append(svgEl('path', {
+          d: nomPath,
+          fill: 'none',
+          stroke: '#2d5a46',
+          'stroke-opacity': '0.32',
+          'stroke-width': '1.6',
+          'stroke-dasharray': '4 4'
+        }));
+      }
+
+      // Contributed Principal line
+      const prinPath = seriesA.map((pt, i) => `${i === 0 ? 'M' : 'L'} ${xOf(pt.year).toFixed(1)} ${yOf(valP(pt)).toFixed(1)}`).join(' ');
+      svg.append(svgEl('path', {
+        d: prinPath,
+        fill: 'none',
+        stroke: '#7e847c',
+        'stroke-width': '1.8',
+        'stroke-dasharray': '6 4'
+      }));
+
+      // Plan B comparison line
+      if (compare && seriesB.length === seriesA.length) {
+        const pathB = seriesB.map((pt, i) => `${i === 0 ? 'M' : 'L'} ${xOf(pt.year).toFixed(1)} ${yOf(valA(pt)).toFixed(1)}`).join(' ');
+        svg.append(svgEl('path', {
+          d: pathB,
+          fill: 'none',
+          stroke: '#b35d2e',
+          'stroke-width': '2.4',
+          'stroke-linejoin': 'round',
+          'stroke-linecap': 'round'
+        }));
+      }
+
+      // Plan A primary curve
+      const pathA = seriesA.map((pt, i) => `${i === 0 ? 'M' : 'L'} ${xOf(pt.year).toFixed(1)} ${yOf(valA(pt)).toFixed(1)}`).join(' ');
+      svg.append(svgEl('path', {
+        d: pathA,
+        fill: 'none',
+        stroke: '#2d5a46',
+        'stroke-width': '2.8',
+        'stroke-linejoin': 'round',
+        'stroke-linecap': 'round'
+      }));
+
+      // Interactive hover / scrub layer
+      const cursorGroup = svgEl('g', { class: 'chart-cursor', visibility: 'hidden' });
+      const guideLine = svgEl('line', {
+        x1: 0, y1: top, x2: 0, y2: top + plotH,
+        stroke: '#2c382f', 'stroke-opacity': '0.35', 'stroke-width': '1', 'stroke-dasharray': '3 3'
+      });
+      const dotA = svgEl('circle', { r: 5, fill: '#2d5a46', stroke: '#fffef9', 'stroke-width': 2 });
+      const dotB = svgEl('circle', { r: 4.5, fill: '#b35d2e', stroke: '#fffef9', 'stroke-width': 2 });
+      if (!compare) dotB.style.display = 'none';
+      const dotP = svgEl('circle', { r: 3.5, fill: '#7e847c', stroke: '#fffef9', 'stroke-width': 1.5 });
+      cursorGroup.append(guideLine, dotP, dotB, dotA);
+      svg.append(cursorGroup);
+
+      const hit = svgEl('rect', {
+        x: left, y: top, width: plotW, height: plotH,
+        fill: 'transparent', class: 'chart-hit'
+      });
+      svg.append(hit);
+
+      container.replaceChildren(svg);
+
+      const applyYear = year => {
+        if (year === null || year === undefined) {
+          cursorGroup.setAttribute('visibility', 'hidden');
+          tooltipEl.hidden = true;
+          activeYear = null;
+          return;
+        }
+        const y = Math.max(0, Math.min(maxYear, Math.round(year)));
+        activeYear = y;
+        const a = seriesA[y];
+        const b = compare ? seriesB[y] : null;
+        const px = xOf(y);
+        guideLine.setAttribute('x1', px.toFixed(1));
+        guideLine.setAttribute('x2', px.toFixed(1));
+        dotA.setAttribute('cx', px.toFixed(1));
+        dotA.setAttribute('cy', yOf(valA(a)).toFixed(1));
+        dotP.setAttribute('cx', px.toFixed(1));
+        dotP.setAttribute('cy', yOf(valP(a)).toFixed(1));
+        if (b) {
+          dotB.style.display = '';
+          dotB.setAttribute('cx', px.toFixed(1));
+          dotB.setAttribute('cy', yOf(valA(b)).toFixed(1));
+        } else {
+          dotB.style.display = 'none';
+        }
+        cursorGroup.setAttribute('visibility', 'visible');
+
+        const rows = [];
+        rows.push({ cls: 'tt-head', label: labels.yearLabel.replace('{n}', String(y)), value: '' });
+        rows.push({ cls: 'tt-a', label: labels.planA, value: formatMoney(valA(a), currency) });
+        rows.push({ cls: 'tt-p', label: labels.principal, value: formatMoney(valP(a), currency) });
+        if (isReal) {
+          rows.push({ cls: 'tt-sub', label: labels.nominalRef, value: formatMoney(a.nominalBalance, currency) });
+        }
+        if (b) {
+          const diff = valA(b) - valA(a);
+          rows.push({ cls: 'tt-b', label: labels.planB, value: formatMoney(valA(b), currency) });
+          rows.push({ cls: 'tt-diff', label: labels.diff, value: (diff >= 0 ? '+' : '') + formatMoney(diff, currency) });
+        }
+
+        tooltipEl.replaceChildren();
+        for (const r of rows) {
+          const line = document.createElement('div');
+          line.className = 'tt-row ' + r.cls;
+          const l = document.createElement('span');
+          l.textContent = r.label;
+          line.append(l);
+          if (r.value) {
+            const v = document.createElement('strong');
+            v.dir = 'ltr';
+            v.textContent = r.value;
+            line.append(v);
+          }
+          tooltipEl.append(line);
+        }
+        tooltipEl.hidden = false;
+        const tipW = tooltipEl.offsetWidth || 180;
+        const desired = px > cw * 0.62 ? px - tipW - 14 : px + 14;
+        const clampedX = Math.max(8, Math.min(cw - tipW - 8, desired));
+        tooltipEl.style.left = Math.round(clampedX) + 'px';
+        tooltipEl.style.top = '10px';
+      };
+
+      const yearFromPointer = event => {
+        const rect = svg.getBoundingClientRect();
+        const relX = event.clientX - rect.left;
+        const scaleX = rect.width ? cw / rect.width : 1;
+        const x = relX * scaleX;
+        return Math.round(((x - left) / plotW) * maxYear);
+      };
+
+      hit.addEventListener('pointerdown', e => {
+        hit.setPointerCapture?.(e.pointerId);
+        applyYear(yearFromPointer(e));
+      });
+      hit.addEventListener('pointermove', e => {
+        applyYear(yearFromPointer(e));
+      });
+      hit.addEventListener('pointerleave', () => applyYear(null));
+      hit.addEventListener('pointercancel', () => applyYear(null));
+
+      if (activeYear !== null) applyYear(Math.min(activeYear, maxYear));
+    }
+
+    function clearHover() {
+      activeYear = null;
+      tooltipEl.hidden = true;
+      const cursor = container.querySelector('.chart-cursor');
+      if (cursor) cursor.setAttribute('visibility', 'hidden');
+    }
+
+    function rerender() {
+      if (lastPayload) render(lastPayload);
+    }
+
+    return { render, rerender, clearHover };
+  }
+
+  window.createCompoundChart = createCompoundChart;
+})();
+</script>
+<script>
+'use strict';
+
+const el = id => document.getElementById(id);
+const LANG_KEY = 'compound-lab.language';
+const STATE_KEY = 'compound-lab.state.v1';
+const SNAP_KEY = 'compound-lab.snapshots.v1';
+
+// Global safety net so unexpected errors never leave a silent blank screen.
+function showErrorBanner() {
+  const b = el('errorBanner');
+  if (b) b.hidden = false;
+}
+window.addEventListener('error', showErrorBanner);
+window.addEventListener('unhandledrejection', showErrorBanner);
+function isDirtyForUpdate() {
+  return Boolean(el('snapshotName')?.value.trim());
+}
+
+const language = el('language');
+const dialog = document.querySelector('dialog');
+const toast = el('toast');
+const toastText = el('toastText');
+const toastUndo = el('toastUndo');
+
+let toastTimer = 0;
+let pendingUndo = null;
+function hideToast() {
+  clearTimeout(toastTimer);
+  pendingUndo = null;
+  if (toastUndo) toastUndo.hidden = true;
+  if (!toast) return;
+  toast.classList.remove('show', 'interactive');
+  if (typeof toast.hidePopover === 'function') {
+    try { if (toast.matches(':popover-open')) toast.hidePopover(); } catch {}
+  }
+}
+function showToast(message, durationMs = 1900, undoFn = null) {
+  if (!toast || !toastText) return;
+  clearTimeout(toastTimer);
+  pendingUndo = typeof undoFn === 'function' ? undoFn : null;
+  toastText.textContent = String(message ?? '');
+  if (toastUndo) toastUndo.hidden = !pendingUndo;
+  toast.classList.toggle('interactive', Boolean(pendingUndo));
+  if (typeof toast.showPopover === 'function') {
+    try { if (toast.matches(':popover-open')) toast.hidePopover(); } catch {}
+    try { toast.showPopover(); } catch {}
+  }
+  toast.classList.add('show');
+  toastTimer = setTimeout(hideToast, pendingUndo ? Math.max(durationMs, 4200) : durationMs);
+}
+if (toastUndo) {
+  toastUndo.onclick = () => {
+    const fn = pendingUndo;
+    hideToast();
+    if (fn) {
+      fn();
+      showToast(t().restored, 1600);
+    }
+  };
+}
+
+// Language resolution (query ?lang= -> stored choice -> browser primary -> en)
+let choice = matchLanguage(new URLSearchParams(location.search).get('lang'));
+try { choice ||= matchLanguage(localStorage.getItem('archive:compound-lab:v002:' + LANG_KEY)); } catch {}
+function currentLang() {
+  return choice || detectLanguage(navigator.languages, navigator.language);
+}
+function t() {
+  return messages[currentLang()] || messages.en;
+}
+
+el('version').textContent = RELEASE + ' · Beta';
+language.add(new Option('', 'auto'));
+for (const [code, text] of Object.entries(messages)) language.add(new Option(text.name, code));
+
+// Currency selector options
+const currencySelect = el('currencySelect');
+for (const [code, meta] of Object.entries(COMPOUND_LIMITS.currencies)) {
+  currencySelect.add(new Option(meta.label, code));
+}
+
+// Safe load/save helpers using direct get/set/remove calls for archive isolation.
+function loadState() {
+  const fallback = createDefaultState(currentLang());
+  let base = fallback;
+  try {
+    const raw = localStorage.getItem('archive:compound-lab:v002:' + STATE_KEY);
+    if (raw) base = sanitizeState(JSON.parse(raw), fallback);
+  } catch {
+    base = fallback;
+  }
+  const fromHash = decodeStateHash(location.hash, base);
+  return fromHash || base;
+}
+function persistState() {
+  try {
+    localStorage.setItem('archive:compound-lab:v002:' + STATE_KEY, JSON.stringify(state));
+  } catch {}
+}
+function loadSnapshots() {
+  try {
+    const raw = localStorage.getItem('archive:compound-lab:v002:' + SNAP_KEY);
+    return raw ? sanitizeSnapshotList(JSON.parse(raw)) : [];
+  } catch {
+    return [];
+  }
+}
+function persistSnapshots() {
+  try {
+    localStorage.setItem('archive:compound-lab:v002:' + SNAP_KEY, JSON.stringify(snapshots));
+  } catch {}
+}
+
+let state = loadState();
+let snapshots = loadSnapshots();
+let lastSeriesA = [];
+let lastSeriesB = [];
+let activePreset = '';
+
+const chart = window.createCompoundChart(el('chartWrap'), el('chartTooltip'));
+
+function sliderBoundsForCurrency(cur) {
+  const scale = cur === 'TWD' ? 30 : cur === 'JPY' ? 100 : cur === 'KRW' ? 1000 : cur === 'CNY' ? 5 : 1;
+  return {
+    principalMax: 200000 * scale,
+    principalStep: 500 * scale,
+    monthlyMax: 5000 * scale,
+    monthlyStep: 50 * scale
+  };
+}
+
+function activePlanObj() {
+  return state.activePlan === 'b' ? state.planB : state.planA;
+}
+
+function syncControlsFromState() {
+  const plan = activePlanObj();
+  const bounds = sliderBoundsForCurrency(state.currency);
+  const sym = (COMPOUND_LIMITS.currencies[state.currency] || COMPOUND_LIMITS.currencies.USD).symbol;
+
+  for (const node of document.querySelectorAll('[data-cur-prefix]')) node.textContent = sym;
+
+  el('modeNominal').setAttribute('aria-pressed', String(state.mode === 'nominal'));
+  el('modeReal').setAttribute('aria-pressed', String(state.mode === 'real'));
+
+  el('tabPlanA').setAttribute('aria-selected', String(state.activePlan === 'a'));
+  el('tabPlanB').setAttribute('aria-selected', String(state.activePlan === 'b'));
+  el('compareToggle').checked = state.compare;
+  el('planCopyRow').hidden = state.activePlan !== 'b';
+  document.querySelector('.controls-card')?.classList.toggle('editing-b', state.activePlan === 'b');
+
+  const pRange = el('principalRange');
+  pRange.max = String(bounds.principalMax);
+  pRange.step = String(bounds.principalStep);
+  pRange.value = String(Math.min(plan.principal, bounds.principalMax));
+  el('principalInput').value = String(plan.principal);
+
+  const mRange = el('monthlyRange');
+  mRange.max = String(bounds.monthlyMax);
+  mRange.step = String(bounds.monthlyStep);
+  mRange.value = String(Math.min(plan.monthly, bounds.monthlyMax));
+  el('monthlyInput').value = String(plan.monthly);
+
+  el('rateInput').value = String(plan.rate);
+  el('rateRange').value = String(Math.min(plan.rate, 15));
+
+  el('yearsInput').value = String(state.years);
+  el('yearsRange').value = String(Math.min(state.years, 50));
+
+  el('inflationInput').value = String(state.inflation);
+  el('inflationRange').value = String(Math.min(state.inflation, 10));
+
+  currencySelect.value = state.currency;
+  el('frequencySelect').value = String(plan.frequency);
+  el('timingSelect').value = plan.timing;
+
+  for (const [key, id] of [['retirement', 'presetRetirement'], ['home', 'presetHome'], ['inflation', 'presetInflation']]) {
+    el(id).classList.toggle('active', activePreset === key);
+  }
+}
+
+function renderSchedule() {
+  const tbody = el('scheduleBody');
+  const isReal = state.mode === 'real';
+  const showB = state.compare;
+  el('thPlanB').hidden = !showB;
+  el('thDiff').hidden = !showB;
+  const frag = document.createDocumentFragment();
+  for (let i = 0; i < lastSeriesA.length; i++) {
+    const a = lastSeriesA[i];
+    const b = lastSeriesB[i];
+    const tr = document.createElement('tr');
+    const cYear = document.createElement('td');
+    cYear.dir = 'ltr';
+    cYear.textContent = String(a.year);
+    const cPrin = document.createElement('td');
+    cPrin.dir = 'ltr';
+    cPrin.textContent = formatMoney(isReal ? a.realPrincipal : a.nominalPrincipal, state.currency);
+    const cA = document.createElement('td');
+    cA.dir = 'ltr';
+    cA.textContent = formatMoney(isReal ? a.realBalance : a.nominalBalance, state.currency);
+    tr.append(cYear, cPrin, cA);
+    if (showB && b) {
+      const valA = isReal ? a.realBalance : a.nominalBalance;
+      const valB = isReal ? b.realBalance : b.nominalBalance;
+      const diff = valB - valA;
+      const cB = document.createElement('td');
+      cB.dir = 'ltr';
+      cB.textContent = formatMoney(valB, state.currency);
+      const cD = document.createElement('td');
+      cD.dir = 'ltr';
+      if (diff > 0) cD.className = 'col-diff-pos';
+      cD.textContent = (diff >= 0 ? '+' : '') + formatMoney(diff, state.currency);
+      tr.append(cB, cD);
+    }
+    frag.append(tr);
+  }
+  tbody.replaceChildren(frag);
+}
+
+function renderSnapshots() {
+  const dict = t();
+  const list = el('snapshotList');
+  el('savedCount').textContent = String(snapshots.length);
+  el('snapshotEmpty').hidden = snapshots.length > 0;
+  list.replaceChildren();
+  for (const item of snapshots) {
+    const li = document.createElement('li');
+    li.className = 'snapshot-item';
+    const meta = document.createElement('div');
+    meta.className = 'snapshot-meta';
+    const nameEl = document.createElement('strong');
+    nameEl.textContent = item.name;
+    const sub = document.createElement('small');
+    sub.dir = 'ltr';
+    sub.textContent = `${item.state.years}${dict.yrShort} · A ${item.state.planA.rate}%` +
+      (item.state.compare ? ` vs B ${item.state.planB.rate}%` : '') +
+      ` · ${item.state.inflation}% inf`;
+    meta.append(nameEl, sub);
+
+    const actions = document.createElement('div');
+    actions.className = 'snapshot-actions';
+    const loadBtn = document.createElement('button');
+    loadBtn.type = 'button';
+    loadBtn.className = 'btn-mini';
+    loadBtn.textContent = dict.loadBtn;
+    loadBtn.onclick = () => {
+      state = sanitizeState(item.state);
+      activePreset = '';
+      persistState();
+      syncControlsFromState();
+      renderAll();
+      showToast(dict.loadedOk);
+    };
+    const delBtn = document.createElement('button');
+    delBtn.type = 'button';
+    delBtn.className = 'btn-mini';
+    delBtn.textContent = dict.deleteBtn;
+    delBtn.onclick = () => {
+      const prev = snapshots.slice();
+      snapshots = snapshots.filter(s => s.id !== item.id);
+      persistSnapshots();
+      renderSnapshots();
+      showToast(dict.deletedUndo, 4500, () => {
+        snapshots = prev;
+        persistSnapshots();
+        renderSnapshots();
+      });
+    };
+    actions.append(loadBtn, delBtn);
+    li.append(meta, actions);
+    list.append(li);
+  }
+}
+
+function renderAll() {
+  const dict = t();
+  lastSeriesA = simulatePlan(state.planA, state.years, state.inflation);
+  lastSeriesB = simulatePlan(state.planB, state.years, state.inflation);
+  const endA = lastSeriesA[lastSeriesA.length - 1];
+  const endB = lastSeriesB[lastSeriesB.length - 1];
+  const isReal = state.mode === 'real';
+
+  const primaryVal = isReal ? endA.realBalance : endA.nominalBalance;
+  const altVal = isReal ? endA.nominalBalance : endA.realBalance;
+  const prinVal = isReal ? endA.realPrincipal : endA.nominalPrincipal;
+  const gainVal = primaryVal - prinVal;
+
+  el('kpiPrimary').textContent = formatMoney(primaryVal, state.currency);
+  el('kpiAlt').textContent = (isReal ? dict.altNominalPrefix : dict.altRealPrefix) +
+    formatMoney(altVal, state.currency);
+  el('kpiPrincipal').textContent = formatMoney(prinVal, state.currency);
+  el('kpiGain').textContent = formatMoney(gainVal, state.currency);
+
+  const diffEl = el('diffMetric');
+  diffEl.hidden = !state.compare;
+  el('legB').hidden = !state.compare;
+  el('legNomRef').hidden = !isReal;
+  if (state.compare) {
+    const valB = isReal ? endB.realBalance : endB.nominalBalance;
+    const diff = valB - primaryVal;
+    el('kpiDiff').textContent = (diff >= 0 ? '+' : '') + formatMoney(diff, state.currency);
+  }
+
+  const totalPos = Math.max(1, Math.max(0, prinVal) + Math.max(0, gainVal));
+  const pPct = Math.round((Math.max(0, prinVal) / totalPos) * 100);
+  const gPct = 100 - pPct;
+  el('barPrincipal').style.width = pPct + '%';
+  el('barGain').style.width = gPct + '%';
+  el('pctPrincipal').textContent = pPct + '%';
+  el('pctGain').textContent = gPct + '%';
+
+  chart.render({
+    seriesA: lastSeriesA,
+    seriesB: lastSeriesB,
+    compare: state.compare,
+    mode: state.mode,
+    currency: state.currency,
+    labels: {
+      chartAria: dict.chartAria,
+      yrShort: dict.yrShort,
+      yearLabel: dict.yearLabel,
+      planA: dict.planA,
+      planB: dict.planB,
+      principal: dict.principalShort,
+      nominalRef: dict.nominalRef,
+      diff: dict.planDiff
+    }
+  });
+
+  renderSchedule();
+}
+
+function translate() {
+  const code = currentLang();
+  const dict = messages[code];
+  document.documentElement.lang = code;
+  document.documentElement.dir = code === 'ar' ? 'rtl' : 'ltr';
+  document.title = dict.pageTitle;
+  language.options[0].textContent = dict.auto;
+  language.value = choice || 'auto';
+  for (const id of ['language', 'help', 'close']) el(id).setAttribute('aria-label', dict[id]);
+  for (const node of document.querySelectorAll('[data-text]')) {
+    const key = node.dataset.text;
+    if (dict[key] !== undefined) node.textContent = dict[key];
+  }
+  for (const node of document.querySelectorAll('[data-placeholder]')) {
+    const key = node.dataset.placeholder;
+    if (dict[key] !== undefined) node.setAttribute('placeholder', dict[key]);
+  }
+  const fb = el('feedback');
+  if (fb) {
+    const ver = typeof RELEASE === 'string' ? RELEASE : '';
+    const params = new URLSearchParams({ app: 'compound-lab', v: ver, lang: code });
+    fb.setAttribute('href', 'https://peterkuo.github.io/webApps/feedback/?' + params.toString());
+  }
+  const more = el('moreApps');
+  if (more) more.setAttribute('aria-label', dict.moreApps);
+  renderAll();
+  renderSnapshots();
+}
+
+language.onchange = () => {
+  choice = matchLanguage(language.value);
+  try {
+    if (choice) localStorage.setItem('archive:compound-lab:v002:' + LANG_KEY, choice);
+    else localStorage.removeItem('archive:compound-lab:v002:' + LANG_KEY);
+  } catch {}
+  if (location.protocol !== 'file:') {
+    const url = new URL(location.href);
+    url.searchParams.delete('lang');
+    history.replaceState(null, '', url);
+  }
+  translate();
+};
+window.addEventListener('languagechange', () => { if (!choice) translate(); });
+
+// Input update helpers
+function updateActivePlan(patch) {
+  const target = activePlanObj();
+  Object.assign(target, patch);
+  state = sanitizeState(state);
+  activePreset = '';
+  persistState();
+  syncControlsFromState();
+  renderAll();
+}
+function updateGlobal(patch) {
+  Object.assign(state, patch);
+  state = sanitizeState(state);
+  activePreset = '';
+  persistState();
+  syncControlsFromState();
+  renderAll();
+}
+
+function bindNumberAndRange(inputId, rangeId, onVal) {
+  const numEl = el(inputId);
+  const rangeEl = el(rangeId);
+  numEl.addEventListener('input', () => {
+    const v = Number(numEl.value);
+    if (!Number.isFinite(v)) return;
+    activePreset = '';
+    onVal(v);
+    rangeEl.value = String(Math.min(Math.max(v, Number(rangeEl.min)), Number(rangeEl.max)));
+    persistState();
+    renderAll();
+  });
+  numEl.addEventListener('blur', () => syncControlsFromState());
+  rangeEl.addEventListener('input', () => {
+    const v = Number(rangeEl.value);
+    activePreset = '';
+    onVal(v);
+    numEl.value = String(v);
+    persistState();
+    renderAll();
+  });
+}
+
+bindNumberAndRange('principalInput', 'principalRange', v => { activePlanObj().principal = Math.max(0, v); state = sanitizeState(state); });
+bindNumberAndRange('monthlyInput', 'monthlyRange', v => { activePlanObj().monthly = Math.max(0, v); state = sanitizeState(state); });
+bindNumberAndRange('rateInput', 'rateRange', v => { activePlanObj().rate = Math.max(0, v); state = sanitizeState(state); });
+bindNumberAndRange('yearsInput', 'yearsRange', v => { state.years = Math.round(Math.max(1, v)); state = sanitizeState(state); });
+bindNumberAndRange('inflationInput', 'inflationRange', v => { state.inflation = Math.max(0, v); state = sanitizeState(state); });
+
+el('modeNominal').onclick = () => { state.mode = 'nominal'; persistState(); syncControlsFromState(); renderAll(); };
+el('modeReal').onclick = () => { state.mode = 'real'; persistState(); syncControlsFromState(); renderAll(); };
+
+el('tabPlanA').onclick = () => { state.activePlan = 'a'; persistState(); syncControlsFromState(); };
+el('tabPlanB').onclick = () => {
+  state.activePlan = 'b';
+  if (!state.compare) state.compare = true;
+  persistState();
+  syncControlsFromState();
+  renderAll();
+};
+el('compareToggle').onchange = e => {
+  state.compare = Boolean(e.target.checked);
+  if (!state.compare && state.activePlan === 'b') state.activePlan = 'a';
+  persistState();
+  syncControlsFromState();
+  renderAll();
+};
+el('copyAToB').onclick = () => {
+  state.planB = Object.assign({}, state.planA);
+  state.compare = true;
+  persistState();
+  syncControlsFromState();
+  renderAll();
+  showToast(t().copiedPlanA);
+};
+
+currencySelect.onchange = e => updateGlobal({ currency: e.target.value });
+el('frequencySelect').onchange = e => updateActivePlan({ frequency: Number(e.target.value) });
+el('timingSelect').onchange = e => updateActivePlan({ timing: e.target.value });
+
+for (const [key, id] of [['retirement', 'presetRetirement'], ['home', 'presetHome'], ['inflation', 'presetInflation']]) {
+  el(id).onclick = () => {
+    state = createPresetState(key, state);
+    activePreset = key;
+    persistState();
+    syncControlsFromState();
+    renderAll();
+  };
+}
+
+el('resetBtn').onclick = () => {
+  const prev = JSON.parse(JSON.stringify(state));
+  state = createDefaultState(currentLang());
+  activePreset = '';
+  persistState();
+  syncControlsFromState();
+  renderAll();
+  showToast(t().resetDone, 4500, () => {
+    state = prev;
+    persistState();
+    syncControlsFromState();
+    renderAll();
+  });
+};
+
+// Share (R053 + R102: readable summary + parameterized URL)
+function buildShareUrl() {
+  const hash = encodeStateHash(state);
+  if (location.protocol === 'file:') return 'https://peterkuo.github.io/compound-lab/' + hash;
+  return location.origin + location.pathname + hash;
+}
+function buildShareText() {
+  const dict = t();
+  const isReal = state.mode === 'real';
+  const endA = lastSeriesA[lastSeriesA.length - 1];
+  const endB = lastSeriesB[lastSeriesB.length - 1];
+  const valA = isReal ? endA.realBalance : endA.nominalBalance;
+  const prinA = isReal ? endA.realPrincipal : endA.nominalPrincipal;
+  const gainA = valA - prinA;
+  let line = dict.shareSummaryLine
+    .replace('{years}', String(state.years))
+    .replace('{mode}', isReal ? dict.modeReal : dict.modeNominal)
+    .replace('{inf}', String(state.inflation))
+    .replace('{valA}', formatMoney(valA, state.currency))
+    .replace('{prinA}', formatMoney(prinA, state.currency))
+    .replace('{gainA}', formatMoney(gainA, state.currency));
+  if (state.compare && endB) {
+    const valB = isReal ? endB.realBalance : endB.nominalBalance;
+    const diff = valB - valA;
+    line += '\n' + dict.shareCompareLine
+      .replace('{valB}', formatMoney(valB, state.currency))
+      .replace('{diff}', (diff >= 0 ? '+' : '') + formatMoney(diff, state.currency));
+  }
+  return line + '\n' + buildShareUrl();
+}
+el('shareBtn').onclick = async () => {
+  const dict = t();
+  const payload = buildShareText();
+  if (navigator.share) {
+    try {
+      await navigator.share({ title: dict.appTitle, text: payload });
+      showToast(dict.sharedPlan);
+      return;
+    } catch (err) {
+      if (err && err.name === 'AbortError') return;
+    }
+  }
+  try {
+    await navigator.clipboard.writeText(payload);
+    showToast(dict.copiedShare);
+  } catch {
+    const ta = document.createElement('textarea');
+    ta.value = payload;
+    ta.style.position = 'fixed';
+    ta.style.opacity = '0';
+    document.body.append(ta);
+    ta.select();
+    try { document.execCommand('copy'); } catch {}
+    ta.remove();
+    showToast(dict.copiedShare);
+  }
+};
+
+// File download helper
+function triggerDownload(filename, content, mime) {
+  const blob = new Blob([content], { type: mime });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.setAttribute('href', url);
+  a.setAttribute('download', filename);
+  document.body.append(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+// Export CSV
+el('exportCsv').onclick = e => {
+  e.preventDefault();
+  e.stopPropagation();
+  const dict = t();
+  const csv = buildCsvRows(lastSeriesA, lastSeriesB, state.compare, {
+    year: dict.colYear,
+    principalA: dict.totalPrincipal,
+    nominalA: `${dict.planA} (${dict.modeNominal})`,
+    realA: `${dict.planA} (${dict.modeReal})`,
+    gainA: dict.totalGain,
+    nominalB: `${dict.planB} (${dict.modeNominal})`,
+    realB: `${dict.planB} (${dict.modeReal})`,
+    diffReal: `${dict.colDiff} (${dict.modeReal})`
+  });
+  triggerDownload('compound-lab-schedule.csv', csv, 'text/csv;charset=utf-8');
+  showToast(dict.exportDone);
+};
+
+// Saved scenarios CRUD + JSON backup/restore
+el('saveSnapshot').onclick = () => {
+  const dict = t();
+  const input = el('snapshotName');
+  const name = input.value.trim();
+  if (!name) {
+    input.focus();
+    showToast(dict.nameRequired);
+    return;
+  }
+  const entry = {
+    id: 's-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 5),
+    name: name.slice(0, 40),
+    savedAt: new Date().toISOString(),
+    state: sanitizeState(state)
+  };
+  snapshots = [entry, ...snapshots].slice(0, COMPOUND_LIMITS.maxSnapshots);
+  persistSnapshots();
+  input.value = '';
+  renderSnapshots();
+  showToast(dict.savedOk);
+};
+
+el('exportJson').onclick = () => {
+  const payload = buildBackupPayload(state, snapshots, typeof RELEASE === 'string' ? RELEASE : 'v001');
+  triggerDownload('compound-lab-backup.json', JSON.stringify(payload, null, 2) + '\n', 'application/json');
+  showToast(t().exportDone);
+};
+
+const importFileInput = el('importJsonFile');
+el('importJsonBtn').onclick = () => importFileInput.click();
+importFileInput.onchange = async () => {
+  const dict = t();
+  const file = importFileInput.files?.[0];
+  importFileInput.value = '';
+  if (!file) return;
+  try {
+    const text = await file.text();
+    const res = parseBackupPayload(text, state);
+    if (!res.ok) {
+      showToast(dict.importFailed);
+      return;
+    }
+    state = res.current;
+    if (res.snapshots.length) {
+      const seen = new Set(res.snapshots.map(s => s.id));
+      snapshots = [...res.snapshots, ...snapshots.filter(s => !seen.has(s.id))].slice(0, COMPOUND_LIMITS.maxSnapshots);
+      persistSnapshots();
+    }
+    activePreset = '';
+    persistState();
+    syncControlsFromState();
+    renderAll();
+    renderSnapshots();
+    showToast(dict.importDone);
+  } catch {
+    showToast(dict.importFailed);
+  }
+};
+
+// Help dialog & keyboard shortcuts
+el('help').onclick = () => dialog.showModal();
+el('errorReload').onclick = () => {
+  const banner = el('errorBanner');
+  if (banner) banner.hidden = true;
+  state = createDefaultState(currentLang());
+  activePreset = '';
+  persistState();
+  syncControlsFromState();
+  renderAll();
+  showToast(t().resetDone);
+};
+document.addEventListener('keydown', e => {
+  if (e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey) return;
+  const tag = (e.target?.tagName || '').toLowerCase();
+  if (tag === 'input' || tag === 'textarea' || tag === 'select') return;
+  if (e.key === '?') {
+    e.preventDefault();
+    if (!dialog.open) dialog.showModal();
+  }
+});
+
+// Responsive chart resize & same-page hash deep link updates
+let resizeTimer = 0;
+window.addEventListener('resize', () => {
+  clearTimeout(resizeTimer);
+  resizeTimer = setTimeout(() => chart.rerender(), 90);
+});
+window.addEventListener('hashchange', () => {
+  const fromHash = decodeStateHash(location.hash, state);
+  if (!fromHash) return;
+  state = fromHash;
+  activePreset = '';
+  persistState();
+  syncControlsFromState();
+  renderAll();
+});
+
+syncControlsFromState();
+translate();
+</script>
+<script>
+(function enableDownload() {
+  if (!/^https?:$/.test(location.protocol)) return;
+  const link = document.createElement('a');
+  link.href = location.pathname;
+  link.download = 'compound-lab-' + RELEASE + '.html';
+  link.dataset.text = 'download';
+  link.textContent = messages[document.documentElement.lang].download;
+  document.querySelector('dialog footer')?.prepend(link);
+  document.addEventListener('keydown',event=>{
+    if (event.defaultPrevented || !event.cancelable || event.altKey || event.shiftKey ||
+        event.ctrlKey===event.metaKey || event.key.toLowerCase()!=='s') return;
+    event.preventDefault();
+    if (!event.repeat) link.click();
+  });
+})();
+</script>
+</body>
+</html>
